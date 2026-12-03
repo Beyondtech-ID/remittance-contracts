@@ -185,7 +185,8 @@ func validUUID(s string) bool {
 }
 
 // positiveDecimal matches what shopspring decimal.Decimal marshals to
-// (plain notation, no sign, no exponent) and rejects zero.
+// (plain notation, no sign, no exponent) and rejects zero. The length cap
+// keeps absurd input out: quote.total is numeric(17,2), 18 characters at most.
 func positiveDecimal(s string) bool {
-	return decimalPattern.MatchString(s) && strings.Trim(s, "0.") != ""
+	return len(s) <= 32 && decimalPattern.MatchString(s) && strings.Trim(s, "0.") != ""
 }

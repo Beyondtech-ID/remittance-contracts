@@ -174,6 +174,8 @@ func TestTransactionDecisionRequestValidate(t *testing.T) {
 		{"approve exponent amount_debited", approve(func(p *TransactionDecisionRequest) { p.AmountDebited = "1e6" }), "amount_debited"},
 		{"approve trailing dot amount_debited", approve(func(p *TransactionDecisionRequest) { p.AmountDebited = "5." }), "amount_debited"},
 		{"approve padded amount_debited", approve(func(p *TransactionDecisionRequest) { p.AmountDebited = " 5" }), "amount_debited"},
+		{"approve oversized amount_debited", approve(func(p *TransactionDecisionRequest) { p.AmountDebited = strings.Repeat("9", 33) }), "amount_debited"},
+		{"approve largest quote total", approve(func(p *TransactionDecisionRequest) { p.AmountDebited = "999999999999999.99" }), ""},
 		{"approve integer amount_debited", approve(func(p *TransactionDecisionRequest) { p.AmountDebited = "1525000" }), ""},
 		{"approve valid", approve(nil), ""},
 	}
@@ -244,6 +246,7 @@ func TestTransactionRefundConfirmRequestValidate(t *testing.T) {
 		{"zero balance_id", confirm(func(p *TransactionRefundConfirmRequest) { p.BalanceID = ptrUint64(0) }), "positive balance_id"},
 		{"missing amount_credited", confirm(func(p *TransactionRefundConfirmRequest) { p.AmountCredited = "" }), "amount_credited"},
 		{"zero amount_credited", confirm(func(p *TransactionRefundConfirmRequest) { p.AmountCredited = "0" }), "amount_credited"},
+		{"oversized amount_credited", confirm(func(p *TransactionRefundConfirmRequest) { p.AmountCredited = strings.Repeat("9", 33) }), "amount_credited"},
 		{"malformed amount_credited", confirm(func(p *TransactionRefundConfirmRequest) { p.AmountCredited = "1,000" }), "amount_credited"},
 		{"valid", confirm(nil), ""},
 	}
