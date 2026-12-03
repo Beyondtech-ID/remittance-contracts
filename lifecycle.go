@@ -62,6 +62,9 @@ const (
 // as remittance-core's dto.RequesterData.
 //
 // MerchantUUID and UserUUID are only required on transaction endpoints.
+// Validate on the requests below does not check the requester:
+// remittance-core checks it itself and answers RM_NOT_ALLOWED when the
+// identity an endpoint needs is missing.
 type RequesterData struct {
 	Name  string `json:"name" validate:"required"`
 	Email string `json:"email" validate:"required"`
