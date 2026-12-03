@@ -99,6 +99,10 @@ func (p *TransactionDecisionRequest) Validate() error {
 	if p.Approve && (p.BalanceID == nil || p.DebitedAt == nil) {
 		return errors.New("Approved decision requires balance_id and debited_at from core")
 	}
+	// 0 is never a merchant balance id; remittance-core rejects it too.
+	if p.Approve && *p.BalanceID == 0 {
+		return errors.New("Approved decision requires a positive balance_id")
+	}
 	if p.Approve && !positiveDecimal(p.AmountDebited) {
 		return errors.New("Approved decision requires a positive decimal amount_debited")
 	}
@@ -150,6 +154,9 @@ func (p *TransactionRefundConfirmRequest) Validate() error {
 	}
 	if p.BalanceID == nil || p.CreditedAt == nil {
 		return errors.New("Refund confirm requires balance_id and credited_at from core")
+	}
+	if *p.BalanceID == 0 {
+		return errors.New("Refund confirm requires a positive balance_id")
 	}
 	if !positiveDecimal(p.AmountCredited) {
 		return errors.New("Refund confirm requires a positive decimal amount_credited")
