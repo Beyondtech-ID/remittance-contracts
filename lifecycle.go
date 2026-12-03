@@ -37,6 +37,11 @@ const (
 	CodeRefundMismatch Code = "RM_REFUND_MISMATCH"
 	// CodeAmountMismatch: approve amount_debited != quote.total; never auto-retry, alert an operator.
 	CodeAmountMismatch Code = "RM_AMOUNT_MISMATCH"
+	// CodeQuoteExpired: approve arrived after the approval deadline or the
+	// quote's expiry, so the transaction expired instead of being approved.
+	// remittance-core records no debit for it; the debit core-api made
+	// before approve is core-api's to reverse.
+	CodeQuoteExpired Code = "RM_QUOTE_EXPIRED"
 )
 
 // MerchantRefundStatus is remittance-core's merchant_refund_status. It only

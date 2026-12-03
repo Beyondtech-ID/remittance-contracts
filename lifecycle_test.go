@@ -266,6 +266,7 @@ func TestLifecycleConstants(t *testing.T) {
 		string(CodeRequestConflict):           "RM_REQUEST_CONFLICT",
 		string(CodeRefundMismatch):            "RM_REFUND_MISMATCH",
 		string(CodeAmountMismatch):            "RM_AMOUNT_MISMATCH",
+		string(CodeQuoteExpired):              "RM_QUOTE_EXPIRED",
 		string(MerchantRefundStatusNone):      "NONE",
 		string(MerchantRefundStatusPending):   "PENDING",
 		string(MerchantRefundStatusCrediting): "CREDITING",
