@@ -103,6 +103,9 @@ func (p *TransactionDecisionRequest) Validate() error {
 	if p.Approve && *p.BalanceID == 0 {
 		return errors.New("Approved decision requires a positive balance_id")
 	}
+	if p.Approve && p.DebitedAt.IsZero() {
+		return errors.New("Approved decision requires a non-zero debited_at")
+	}
 	if p.Approve && !positiveDecimal(p.AmountDebited) {
 		return errors.New("Approved decision requires a positive decimal amount_debited")
 	}
@@ -157,6 +160,9 @@ func (p *TransactionRefundConfirmRequest) Validate() error {
 	}
 	if *p.BalanceID == 0 {
 		return errors.New("Refund confirm requires a positive balance_id")
+	}
+	if p.CreditedAt.IsZero() {
+		return errors.New("Refund confirm requires a non-zero credited_at")
 	}
 	if !positiveDecimal(p.AmountCredited) {
 		return errors.New("Refund confirm requires a positive decimal amount_credited")
