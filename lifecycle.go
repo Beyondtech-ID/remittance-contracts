@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // Transaction lifecycle contract between core-api and remittance-core
@@ -87,12 +88,15 @@ type TransactionDecisionRequest struct {
 	Requester RequesterData `json:"requesterData"`
 }
 
-// Validate trims Reason in place.
+// Validate trims Reason in place, then measures it in characters: the
+// column is varchar(500), which Postgres also counts in characters.
 func (p *TransactionDecisionRequest) Validate() error {
-	if p == nil || !validUUID(p.TransactionID) || len(p.Reason) > 500 {
+	if p != nil {
+		p.Reason = strings.TrimSpace(p.Reason)
+	}
+	if p == nil || !validUUID(p.TransactionID) || utf8.RuneCountInString(p.Reason) > 500 {
 		return errors.New("transaction_id is required; reason maximum is 500 characters")
 	}
-	p.Reason = strings.TrimSpace(p.Reason)
 	if !p.Approve && p.Reason == "" {
 		return errors.New("A rejection reason is required")
 	}
