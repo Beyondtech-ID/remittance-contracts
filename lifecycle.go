@@ -35,6 +35,8 @@ const (
 	// amount_credited that does not match remittance-core's record. The
 	// refund stays CREDITING for an operator to resolve.
 	CodeRefundMismatch Code = "RM_REFUND_MISMATCH"
+	// CodeAmountMismatch: approve amount_debited != quote.total; never auto-retry, alert an operator.
+	CodeAmountMismatch Code = "RM_AMOUNT_MISMATCH"
 )
 
 // MerchantRefundStatus is remittance-core's merchant_refund_status. It only

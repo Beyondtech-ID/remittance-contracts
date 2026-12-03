@@ -265,6 +265,7 @@ func TestLifecycleConstants(t *testing.T) {
 		PathTransactionDetail:                 "/v1.0/transactions/detail",
 		string(CodeRequestConflict):           "RM_REQUEST_CONFLICT",
 		string(CodeRefundMismatch):            "RM_REFUND_MISMATCH",
+		string(CodeAmountMismatch):            "RM_AMOUNT_MISMATCH",
 		string(MerchantRefundStatusNone):      "NONE",
 		string(MerchantRefundStatusPending):   "PENDING",
 		string(MerchantRefundStatusCrediting): "CREDITING",
