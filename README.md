@@ -41,6 +41,7 @@ without breaking anyone already on v1).
 | `codes.go` | Canonical `Code` error-code constants |
 | `envelope.go` | `BaseResponse` (SNAP-style envelope) + code parsing |
 | `signing.go` | `Sign` / `Verify` / `VerifyRequest` (HMAC-SHA512) |
+| `user_signature.go` | `UserSignature` / `VerifyUserSignature`: X-SIGNATURE of a signed-in user request (backoffice to core-api or remittance-core) |
 | `client.go` | Stdlib-only HTTP client implementing the contract |
 | `paths.go` | Canonical endpoint path constants |
 | `errors.go` | `APIError` returned by `Client` on non-2xx |
