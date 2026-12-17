@@ -16,13 +16,24 @@ path here is a doorway into it.
 
 ## Versioning rules
 
-- **Additive only within v1.** Adding a new optional field, a new endpoint,
-  a new enum value, or a new error code is allowed and is not a breaking
-  change.
+Compatibility is judged by direction — what the client sends versus what the
+server returns.
+
+- **Non-breaking (allowed in v1).** Adding a new endpoint, adding a new
+  OPTIONAL request field with a default, adding a new OPTIONAL response
+  field, or expanding a response enum (a new status, error code, or kind the
+  server can return).
+- **Clients must tolerate unknown enum values in responses.** Response
+  statuses, error codes, and other server-emitted enums are open sets: a
+  client MUST treat an unrecognized value as "unknown" and fall back to a
+  generic representation rather than failing.
 - **Breaking = v2.** Removing a field, renaming a field, changing a field's
-  type, changing what a status/error code means, or dropping an endpoint is
-  never allowed in v1 — that goes in a new `openapi/v2/` contract so existing
-  clients keep building against v1 until they choose to migrate.
+  type, changing what a status/error code means, dropping an endpoint, adding
+  a NEW REQUIRED request input, tightening an input constraint (a smaller
+  maximum, a stricter pattern), adding a new enum value the CLIENT must
+  supply, or strengthening authentication. These move to a new
+  `openapi/v2/` contract so existing clients keep building against v1 until
+  they choose to migrate.
 - Money amounts stay decimal strings, never floats. Currencies stay ISO 4217.
   Timestamps stay RFC 3339 with an explicit offset. These invariants are
   checked by `v1/spec_test.go`.

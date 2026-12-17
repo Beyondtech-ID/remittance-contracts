@@ -1,0 +1,17 @@
+{
+  "summary": "Current consumer view (basic tier; remittance not eligible)",
+  "value": {
+    "partyId": "00000000-0000-4000-8000-000000000001",
+    "kycLevel": "DASAR",
+    "kycExpiresAt": "2028-12-17T10:00:00+07:00",
+    "limits": {
+      "currency": "IDR",
+      "perTransaction": "5000000",
+      "perDay": "10000000",
+      "perMonth": "20000000",
+      "remainingDay": "7500000",
+      "remainingMonth": "17500000",
+      "firstRecipientCap": "10000000"
+    }
+  }
+}

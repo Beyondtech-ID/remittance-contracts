@@ -1,6 +1,7 @@
 {
   "summary": "Signed transfer status update",
   "value": {
+    "id": "00000000-0000-4000-8000-000000000024",
     "transferId": "00000000-0000-4000-8000-000000000004",
     "status": "TERKIRIM",
     "sequence": "45",

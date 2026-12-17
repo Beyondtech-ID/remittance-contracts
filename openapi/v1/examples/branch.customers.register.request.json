@@ -1,5 +1,5 @@
 {
-  "summary": "Register a branch customer",
+  "summary": "Register a branch customer (start stage)",
   "value": {
     "name": "Siti Aminah",
     "identityType": "NIK",
@@ -16,7 +16,6 @@
         "type": "FACE_PHOTO",
         "reference": "DOC-20261217-0002"
       }
-    ],
-    "otp": "123456"
+    ]
   }
 }

@@ -4,11 +4,41 @@
     "provider": "VERIHUBS",
     "reference": "VH-20261217-000123",
     "checkedAt": "2026-12-17T10:00:00+07:00",
-    "score": {
-      "liveness": 0.98,
-      "faceCompare": 0.86
-    },
-    "level": "DASAR",
+    "level": "PENUH",
+    "checks": [
+      {
+        "type": "IDENTITY",
+        "reference": "VH-ID-0001",
+        "unit": "PERCENT",
+        "threshold": 100,
+        "passed": true,
+        "checkedAt": "2026-12-17T10:00:00+07:00"
+      },
+      {
+        "type": "LIVENESS",
+        "reference": "VH-LV-0001",
+        "score": 98,
+        "unit": "PERCENT",
+        "threshold": 95,
+        "passed": true,
+        "checkedAt": "2026-12-17T10:00:00+07:00"
+      },
+      {
+        "type": "FACE_MATCH",
+        "reference": "VH-FM-0001",
+        "score": 86,
+        "unit": "PERCENT",
+        "threshold": 70,
+        "passed": true,
+        "checkedAt": "2026-12-17T10:00:00+07:00"
+      },
+      {
+        "type": "AML",
+        "reference": "VH-AML-0001",
+        "passed": true,
+        "checkedAt": "2026-12-17T10:00:00+07:00"
+      }
+    ],
     "documents": [
       {
         "type": "ID_CARD",

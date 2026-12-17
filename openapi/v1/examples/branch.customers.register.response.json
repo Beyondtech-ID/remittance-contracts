@@ -1,12 +1,14 @@
 {
-  "summary": "Customer registered",
+  "summary": "Customer registered (KYC pending)",
   "value": {
     "id": "00000000-0000-4000-8000-000000000008",
     "branchId": "00000000-0000-4000-8000-000000000006",
+    "name": "Siti Aminah",
     "maskedIdentity": "3201********0023",
     "maskedPhone": "0812***5432",
     "kycLevel": "TERDAFTAR",
     "status": "PENDING_KYC",
+    "otpChallengeId": "00000000-0000-4000-8000-000000000019",
     "createdAt": "2026-12-17T10:00:00+07:00"
   }
 }

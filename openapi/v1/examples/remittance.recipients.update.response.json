@@ -1,20 +1,23 @@
 {
-  "summary": "Recipient updated",
+  "summary": "Recipient updated (new version id)",
   "value": {
-    "id": "00000000-0000-4000-8000-000000000002",
+    "id": "00000000-0000-4000-8000-000000000015",
+    "lineageId": "00000000-0000-4000-8000-000000000002",
     "version": 2,
     "fullName": "Tan Mei Ling",
     "maskedIdentity": "A123***67",
     "destinationCountry": "MY",
     "destinationCurrency": "MYR",
     "service": "BankAccount",
+    "relationship": "FAMILY",
+    "purposeCode": "FAMILY_SUPPORT",
     "creditParty": {
-      "accountNumber": "1234567890",
+      "accountNumber": "0987654321",
       "bankCode": "CIMBMYKL",
       "bankName": "CIMB Bank",
       "accountHolderName": "Tan Mei Ling"
     },
-    "status": "ACTIVE",
+    "status": "PENDING_REGISTRATION",
     "createdAt": "2026-12-17T10:00:00+07:00",
     "updatedAt": "2026-12-17T10:30:00+07:00"
   }

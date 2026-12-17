@@ -1,5 +1,5 @@
 {
-  "summary": "Update a recipient",
+  "summary": "Update a recipient account",
   "value": {
     "creditParty": {
       "accountNumber": "0987654321",

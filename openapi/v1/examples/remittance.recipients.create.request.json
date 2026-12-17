@@ -7,6 +7,8 @@
     "destinationCountry": "MY",
     "destinationCurrency": "MYR",
     "service": "BankAccount",
+    "relationship": "FAMILY",
+    "purposeCode": "FAMILY_SUPPORT",
     "creditParty": {
       "accountNumber": "1234567890",
       "bankCode": "CIMBMYKL",

@@ -5,8 +5,7 @@
     "transferId": "00000000-0000-4000-8000-000000000004",
     "amount": {
       "currency": "IDR",
-      "amount": "2575000"
-    },
-    "customerConfirmation": "123456"
+      "amount": "2500000.00"
+    }
   }
 }

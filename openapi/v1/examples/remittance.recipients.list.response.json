@@ -4,12 +4,15 @@
     "items": [
       {
         "id": "00000000-0000-4000-8000-000000000002",
+        "lineageId": "00000000-0000-4000-8000-000000000002",
         "version": 1,
         "fullName": "Tan Mei Ling",
         "maskedIdentity": "A123***67",
         "destinationCountry": "MY",
         "destinationCurrency": "MYR",
         "service": "BankAccount",
+        "relationship": "FAMILY",
+        "purposeCode": "FAMILY_SUPPORT",
         "creditParty": {
           "accountNumber": "1234567890",
           "bankCode": "CIMBMYKL",
@@ -17,10 +20,11 @@
           "accountHolderName": "Tan Mei Ling"
         },
         "status": "ACTIVE",
-        "createdAt": "2026-12-17T10:00:00+07:00",
-        "updatedAt": "2026-12-17T10:30:00+07:00"
+        "lastUsedAt": "2026-12-17T10:00:00+07:00",
+        "createdAt": "2026-12-17T09:00:00+07:00",
+        "updatedAt": "2026-12-17T10:00:00+07:00"
       }
     ],
-    "nextCursor": "cursor_2"
+    "nextCursor": "00000000-0000-4000-8000-000000000002"
   }
 }

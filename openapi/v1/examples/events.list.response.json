@@ -10,7 +10,8 @@
         "version": 1,
         "transferId": "00000000-0000-4000-8000-000000000004",
         "data": {
-          "status": "MENUNGGU_BAYAR"
+          "status": "MENUNGGU_BAYAR",
+          "clientReference": "REF-20261217-0001"
         }
       },
       {
@@ -20,9 +21,17 @@
         "occurredAt": "2026-12-17T11:15:00+07:00",
         "version": 1,
         "transferId": "00000000-0000-4000-8000-000000000004",
-        "paymentIntentId": "00000000-0000-4000-8000-000000000005"
+        "paymentIntentId": "00000000-0000-4000-8000-000000000005",
+        "data": {
+          "paymentIntentId": "00000000-0000-4000-8000-000000000005",
+          "amount": {
+            "currency": "IDR",
+            "amount": "2500000.00"
+          },
+          "paidAt": "2026-12-17T11:15:00+07:00"
+        }
       }
     ],
-    "nextCursor": "44"
+    "nextCursor": "43"
   }
 }

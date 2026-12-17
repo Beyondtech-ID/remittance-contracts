@@ -1,0 +1,6 @@
+{
+  "summary": "Verify customer consent (OTP)",
+  "value": {
+    "otp": "123456"
+  }
+}

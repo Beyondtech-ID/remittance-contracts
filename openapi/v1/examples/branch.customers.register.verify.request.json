@@ -1,0 +1,26 @@
+{
+  "summary": "Verify a branch customer registration (OTP stage)",
+  "value": {
+    "name": "Siti Aminah",
+    "identityType": "NIK",
+    "identityNumber": "3201010101850023",
+    "nationality": "ID",
+    "dateOfBirth": "1985-03-22",
+    "phone": "081298765432",
+    "kycDocuments": [
+      {
+        "type": "ID_CARD_PHOTO",
+        "reference": "DOC-20261217-0001"
+      },
+      {
+        "type": "FACE_PHOTO",
+        "reference": "DOC-20261217-0002"
+      },
+      {
+        "type": "OTP",
+        "reference": "00000000-0000-4000-8000-000000000019"
+      }
+    ],
+    "otp": "123456"
+  }
+}

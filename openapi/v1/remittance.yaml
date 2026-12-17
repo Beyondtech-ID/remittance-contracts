@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Remittance Public API
-  version: 1.0.0
+  version: 1.1.0
   description: |
     Versioned public API contract (v1) for remittance. This is the single
     contract the merchant portal, branch portal, mobile-app backend (thin
@@ -10,42 +10,102 @@ info:
 
     **Audience / channel matrix** — which channel may call which paths:
 
-    | Path prefix | Merchant portal | Branch portal | Mobile app backend | Open API (later) |
+    | Path | Merchant portal | Branch portal | Mobile app backend | Open API (later) |
     |---|---|---|---|---|
-    | `/v1/consumer/*` | no | no | yes | later |
+    | `/v1/consumer/parties` (create/link) | no | no | yes | later |
+    | `/v1/consumer/parties/{partyId}/kyc` | no | yes (linked customer) | yes | later |
+    | `/v1/consumer/me` | no | no | yes | later |
+    | `/v1/remittance/corridors` | yes | yes | yes | later |
+    | `/v1/remittance/rates` | yes | yes | yes | later |
+    | `/v1/remittance/quotes` | yes | yes | yes | later |
+    | `/v1/remittance/reference-data` | yes | yes | yes | later |
+    | `/v1/remittance/summary` | yes | yes | no | later |
+    | `/v1/remittance/recipients` (list/create/get/update) | yes | yes | yes | later |
     | `/v1/remittance/transfers` (create/get/list/cancel) | yes | yes (on behalf of a customer) | yes | later |
-    | `/v1/remittance/transfers/{id}/approve` | yes | yes (supervisor only) | yes | later |
-    | `/v1/remittance/{corridors,rates,quotes,recipients}` | yes | yes | yes | later |
+    | `/v1/remittance/transfers/{id}/approve` | yes (PIN) | yes (supervisor PIN) | yes (consent token) | later |
+    | `/v1/remittance/transfers/{id}/customer-consent` (start/verify) | no | yes | no | no |
     | `/v1/payment-intents` | no | no | yes | later |
-    | `/v1/events` | no | no | yes (reconcile lost webhooks) | later |
+    | `/v1/events` | yes | no | yes (reconcile lost webhooks) | later |
     | `/v1/branch/*` | no | yes | no | no |
-    | webhook `transfer.updated` | delivered to the app backend only | | | |
+    | webhook `transfer.updated` | | | delivered to the app backend only | |
+
+    **Authentication.** Every request below authenticates as one of three
+    principals. The exact signing recipe is repeated under
+    `components/securitySchemes`; a client that follows only this contract
+    must send every header listed there.
+
+    - **Merchant / branch session** — a bearer session token plus the
+      service signature headers `X-CLIENT-KEY`, `X-SIGNATURE`,
+      `X-TIMESTAMP`.
+    - **App backend** — a bearer service credential plus the
+      `X-Consumer-Subject` header identifying the wallet-auth subject the
+      request acts on behalf of.
+    - **Inbound webhook** — `X-SERVICE-ID`, `X-SIGNATURE`, `X-TIMESTAMP`;
+      no bearer token.
 
     **Ground rules** (from the agreed working plan):
     - Every mutating request (POST/PUT/PATCH/DELETE) MUST send a
       `Idempotency-Key` header. Replaying the same key returns the first
-      result; the same key with different content is rejected `409`.
+      result; the same key with different content is rejected `409` with
+      `IDEMPOTENCY_KEY_REUSED`. A mutation that fails is persisted under
+      its key: replaying that key replays the SAME failure and never
+      creates a second business intent. To retry a failed mutation the
+      caller must first `GET` the resource to learn the latest state and
+      then issue a NEW key only if the mutation is still required.
+    - **Webhook exception:** the inbound `transfer.updated` webhook has no
+      `Idempotency-Key`. It is deduplicated by its event `id`: the receiver
+      persists the event id before answering `200`; a repeated delivery of
+      the same event id is acknowledged and ignored.
     - All money amounts are decimal strings (never floats). See the
-      `Amount` schema for the exact pattern.
+      `Amount` and `SignedAmount` schemas for the exact patterns.
     - Currencies are ISO 4217 codes; timestamps are RFC 3339 with an
       explicit offset.
     - Status is always read from the platform; clients never recompute it.
-    - The signed inbound webhook `transfer.updated` is deduplicated by its
-      event `sequence`/`version`, not by `Idempotency-Key` (the receiver
-      persists the event before answering `200`).
+    - **Unknown enum values:** enums in *responses* (statuses, error codes,
+      service codes, event types, reference-data codes) are extensible.
+      Clients MUST tolerate and preserve values they do not recognise
+      rather than fail closed. Enums in *requests* are closed: a client
+      may only send documented values, and a new required input value is a
+      breaking change (see `../README.md`).
+
+    **Transfer status precedence.** The user-facing status is derived from
+    three internal facts — `execState` (what happened to the dispatch),
+    `fundingState` (where the money is, see `Funding.state`), and
+    `caseState` (an open investigation, when present). The mapping below is
+    exhaustive and is evaluated top to bottom; the first row that matches
+    wins.
+
+    | # | Status | Condition (execState / fundingState / caseState) |
+    |---|---|---|
+    | 1 | `BELUM_PASTI` | `execState=UNKNOWN`; funds stay `HELD`; case may be `OPEN` |
+    | 2 | `DITOLAK` | `execState` `REJECTED` or `FUNDING_REFUSED`; no funds were held |
+    | 3 | `KEDALUWARSA` | `execState=EXPIRED`; no funds were held |
+    | 4 | `MENUNGGU_BAYAR` | `execState=CREATED`; no funds held; VA issued, payment not yet confirmed (app channel) |
+    | 5 | `MENUNGGU_PERSETUJUAN` | `execState=CREATED`; no funds held; awaiting approval (merchant / branch channel) |
+    | 6 | `TERKIRIM` | `execState=SENT` and `fundingState=CAPTURED` |
+    | 7 | `GAGAL_DANA_KEMBALI` | `execState` `PARTNER_FAILED`, `PARTNER_REFUNDED` or `NOT_DISPATCHED`; or `fundingState` `RELEASED`, `REFUND_TO_CUSTOMER_PENDING` or `REFUNDED_TO_CUSTOMER` |
+    | 8 | `DIPROSES` | `execState` `APPROVED`, `DISPATCHING` or `ACCEPTED`, or `execState=SENT` not yet `CAPTURED`; funds `HELD` |
+
+    `GAGAL_DANA_KEMBALI` therefore covers both "funds returning" and
+    "funds returned"; the `Funding.state` field is the authoritative
+    discriminator (`REFUND_TO_CUSTOMER_PENDING` = owed to the customer and
+    not yet paid back, `REFUNDED_TO_CUSTOMER` = repayment reached the
+    customer). Branch float restoration alone never establishes repayment
+    to the customer.
+
   contact:
     name: Platform team
 tags:
   - name: Consumer
     description: Parties, KYC and the authenticated consumer's own limits.
   - name: Remittance
-    description: Corridors, rates, quotes, recipients and transfers.
+    description: Corridors, rates, quotes, recipients, transfers, summary and reference data.
   - name: Payment Intents
     description: One-time virtual accounts that fund a single transfer.
   - name: Events
     description: Ordered event feed used to recover lost webhooks.
   - name: Branch
-    description: Branch-as-agent endpoints (cash in, refunds owed, till close).
+    description: Branch-as-agent endpoints (customers, KYC, cash in, refunds owed, till close).
 paths:
   /v1/consumer/parties:
     post:
@@ -54,11 +114,17 @@ paths:
       summary: Create or link a consumer party
       description: |
         Creates a consumer party or links the current login to an existing
-        party. A NIK match alone is never enough to link: linking requires
-        an ownership proof (a fresh KYC with face-compare against the same
-        party plus an OTP to an already-verified contact).
+        party. The authenticated consumer subject is the value of the
+        `X-Consumer-Subject` header (a wallet-auth subject); the created or
+        linked party is bound to that subject through a party identity
+        link, so later `/consumer/me`, recipient, quote and transfer
+        operations resolve the same party. A NIK match alone is never
+        enough to link: linking requires an ownership proof (a fresh KYC
+        with face-compare against the same party plus an OTP to an
+        already-verified contact).
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/ConsumerSubject'
       security:
         - appBackendService: []
       requestBody:
@@ -95,9 +161,12 @@ paths:
       description: |
         Submits a KYC version produced by a provider (Verihubs for the app,
         the same Verihubs pipeline for branch photos). Every submission
-        carries the provider's check reference, the time of the check, the
-        score/thresholds and the resulting level. The platform versions
-        these and never lets an operator overwrite history.
+        carries the provider's per-check results — identity verification,
+        liveness, face-compare and AML screening — with the score and the
+        threshold that decided each check. The platform versions these and
+        never lets an operator overwrite history. Score `unit` is always
+        `PERCENT` (0–100): liveness passes at `>= 95` and face-compare at
+        `>= 70`, per RANCANGAN §17.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/PartyId'
@@ -138,7 +207,10 @@ paths:
       summary: KYC level, send limits and remaining limits
       description: |
         What the "sisa batas kirim" (remaining monthly send limit) screens
-        show. Limits are computed per person across every channel.
+        show. Limits are computed per person across every channel. A
+        `DASAR` party cannot send remittances: remittance requires `PENUH`
+        (or a branch-approved full-KYC customer); the Dasar-tier limits
+        apply only to domestic bank/e-wallet transfers.
       security:
         - appBackendService: []
       responses:
@@ -149,8 +221,10 @@ paths:
               schema:
                 $ref: '#/components/schemas/Me'
               examples:
-                me:
+                mePenuh:
                   $ref: 'examples/consumer.me.response.json'
+                meDasar:
+                  $ref: 'examples/consumer.me.dasar.response.json'
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
@@ -162,7 +236,10 @@ paths:
       summary: List active corridors
       description: |
         Countries currently enabled, driven by the per-country on/off
-        switch. Only active corridors can be quoted.
+        switch. Only active corridors can be quoted. Each corridor carries
+        its applicable min/max amounts, the available routing channels,
+        an estimated-arrival text for the quick-quote screen, and whether
+        recipient accounts can be verified before dispatch.
       parameters:
         - $ref: '#/components/parameters/OriginCountry'
       security:
@@ -191,12 +268,18 @@ paths:
       summary: Indicative display rate
       description: |
         Cached reference rate labelled as an estimate. It is NOT a lockable
-        price; creating a transfer still requires a fresh quote.
+        price; creating a transfer still requires a fresh quote. The rate
+        is the SELL rate: units of the origin currency (IDR) per 1 unit of
+        the destination currency. When a country is served through more
+        than one routing channel the caller MUST pass `routingChannel` to
+        disambiguate; a missing channel with multiple matches answers
+        `422` `CORRIDOR_INACTIVE`.
       parameters:
         - $ref: '#/components/parameters/OriginCountry'
         - $ref: '#/components/parameters/DestinationCountry'
         - $ref: '#/components/parameters/Service'
         - $ref: '#/components/parameters/DestinationCurrency'
+        - $ref: '#/components/parameters/RoutingChannel'
       security:
         - merchantSession: []
         - branchStaffSession: []
@@ -215,6 +298,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
         '500': {$ref: '#/components/responses/InternalError'}
   /v1/remittance/quotes:
@@ -229,6 +313,11 @@ paths:
         the safety buffer). Amounts are returned split so every surface
         shows the fee breakdown the screens require; `margin` is
         ops-internal and is omitted for consumer/merchant/branch/app.
+
+        The request carries EITHER `sourceAmount` (send mode) OR
+        `destinationAmount` (receive mode), never both. Branch sessions
+        MUST pass `customerPartyId`; the quote is then attributed to that
+        customer and is only usable by the same branch.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       security:
@@ -261,14 +350,102 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
         '500': {$ref: '#/components/responses/InternalError'}
+  /v1/remittance/reference-data:
+    get:
+      tags: [Remittance]
+      operationId: listReferenceData
+      summary: Purpose, relationship and bank reference catalogues
+      description: |
+        Reference data for the forms that populate recipients and
+        transfers: `type=purpose` (transfer purpose codes),
+        `type=relationship` (sender–recipient relationship) and `type=bank`
+        (destination banks; `country` is required for bank lookups).
+      parameters:
+        - name: type
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [purpose, relationship, bank]
+          example: purpose
+        - name: country
+          in: query
+          required: false
+          description: Required when `type=bank`; the destination country's banks.
+          schema:
+            $ref: '#/components/schemas/CountryCode'
+          example: MY
+      security:
+        - merchantSession: []
+        - branchStaffSession: []
+        - appBackendService: []
+      responses:
+        '200':
+          description: Reference entries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReferenceDataList'
+              examples:
+                purposes:
+                  $ref: 'examples/remittance.referenceData.response.json'
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /v1/remittance/summary:
+    get:
+      tags: [Remittance]
+      operationId: getRemittanceSummary
+      summary: Available funds, held funds and remaining limits
+      description: |
+        Pre-confirmation summary. Merchant sessions get available balance,
+        held balance and remaining day/month limits. Branch sessions get
+        the available float and the total still owed to customers as
+        refunds; pass `customerPartyId` to additionally receive that
+        customer's remaining limits.
+      parameters:
+        - name: customerPartyId
+          in: query
+          required: false
+          description: Branch only; the customer whose remaining limits to return.
+          schema:
+            $ref: '#/components/schemas/Uuid'
+      security:
+        - merchantSession: []
+        - branchStaffSession: []
+      responses:
+        '200':
+          description: Summary.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemittanceSummary'
+              examples:
+                merchant:
+                  $ref: 'examples/remittance.summary.response.json'
+                branch:
+                  $ref: 'examples/remittance.summary.branch.response.json'
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '500': {$ref: '#/components/responses/InternalError'}
   /v1/remittance/recipients:
     get:
       tags: [Remittance]
       operationId: listRecipients
       summary: List the caller's recipients
       description: |
-        Recipients are versioned: every edit creates a new version and a
-        transfer freezes the version it was created with.
+        Recipients are versioned: every edit creates a new version with a
+        NEW `id`, and a transfer freezes the version it was created with.
+        The list returns the latest version of each recipient lineage.
+        `nextCursor` is the `id` of the last returned recipient; pass it
+        as `cursor` for the next page (exclusive).
       parameters:
         - $ref: '#/components/parameters/PageCursor'
         - $ref: '#/components/parameters/PageLimit'
@@ -295,6 +472,11 @@ paths:
       tags: [Remittance]
       operationId: createRecipient
       summary: Add a recipient
+      description: |
+        Adds a recipient. The account starts `PENDING_REGISTRATION` while
+        the partner verifies it; it becomes `ACTIVE` only after partner
+        confirmation. Service-specific required fields are described on
+        `RecipientCreate`. Branch sessions MUST pass `customerPartyId`.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       security:
@@ -312,7 +494,7 @@ paths:
                 $ref: 'examples/remittance.recipients.create.request.json'
       responses:
         '201':
-          description: Recipient created (version 1).
+          description: Recipient created (version 1, pending registration).
           content:
             application/json:
               schema:
@@ -332,6 +514,9 @@ paths:
       tags: [Remittance]
       operationId: getRecipient
       summary: Get a recipient
+      description: |
+        Returns the recipient version identified by `recipientId` (a
+        version id, not the lineage id).
       parameters:
         - $ref: '#/components/parameters/RecipientId'
       security:
@@ -357,6 +542,12 @@ paths:
       tags: [Remittance]
       operationId: updateRecipient
       summary: Update a recipient (creates a new version)
+      description: |
+        Creates a NEW recipient version. The response returns the NEW
+        version `id` (the previous id is retired), the incremented
+        `version`, and the updated account. Country and identity are
+        immutable across versions. Branch sessions MUST pass
+        `customerPartyId`.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/RecipientId'
@@ -396,9 +587,17 @@ paths:
       tags: [Remittance]
       operationId: listTransfers
       summary: List transfers
+      description: |
+        Lists transfers. `nextCursor` is the `id` of the last returned
+        transfer; pass it as `cursor` for the next page (exclusive). When
+        `clientReference` is given the result contains at most the one
+        transfer that owns that reference — the timeout-recovery path for
+        callers that lost the create response. `status` filters by the
+        user-facing status.
       parameters:
         - $ref: '#/components/parameters/PageCursor'
         - $ref: '#/components/parameters/PageLimit'
+        - $ref: '#/components/parameters/ClientReference'
         - name: status
           in: query
           required: false
@@ -421,18 +620,30 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
         '500': {$ref: '#/components/responses/InternalError'}
     post:
       tags: [Remittance]
       operationId: createTransfer
-      summary: Create a transfer (returns a one-time VA)
+      summary: Create a transfer
       description: |
-        Freezes a snapshot of the quote, recipient version and amounts, and
-        returns a one-time virtual account the customer pays. For the app,
-        payment then flows; for business accounts the transfer waits for a
-        separate approval step. The response includes the payment intent
-        (VA number) for the pay screen.
+        Freezes a snapshot of the quote, recipient version and amounts.
+        The channel lifecycle differs:
+
+        - **Merchant / branch:** creation returns `MENUNGGU_PERSETUJUAN`
+          with no virtual account; payment happens through the account's
+          normal funding and approval follows in a separate step.
+        - **App:** creation returns `MENUNGGU_BAYAR` with a one-time
+          virtual account in `paymentIntent`; payment is confirmed by the
+          platform, consent is supplied at approval.
+
+        `clientReference`, when supplied, is a client-chosen business
+        reference that is unique per account and usable for timeout
+        recovery via the list endpoint's `clientReference` filter and the
+        get endpoint's `transferId`. Branch sessions MUST pass
+        `customerPartyId`.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       security:
@@ -450,7 +661,7 @@ paths:
                 $ref: 'examples/remittance.transfers.create.request.json'
       responses:
         '202':
-          description: Transfer created; payment pending.
+          description: Transfer created.
           content:
             application/json:
               schema:
@@ -461,6 +672,7 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
@@ -471,8 +683,9 @@ paths:
       operationId: getTransfer
       summary: Status and detail of a transfer
       description: |
-        The id may be the transfer id or the client reference returned at
-        create time. Status is always read from the platform.
+        The `transferId` path value may be the transfer id or the client
+        reference returned at create time. Status is always read from the
+        platform.
       parameters:
         - $ref: '#/components/parameters/TransferId'
       security:
@@ -498,13 +711,25 @@ paths:
     post:
       tags: [Remittance]
       operationId: approveTransfer
-      summary: Approve a transfer with a consent token
+      summary: Approve a transfer
       description: |
-        Approves and (in one database transaction) reserves limits and holds
-        the funds. The consent token is single-use, bound to the transfer's
-        snapshot hash and short-lived; reusing it or changing the transfer
-        content is rejected. For branch transfers the approver must be a
-        supervisor who is not the creator (`SELF_APPROVAL_FORBIDDEN`).
+        Approves and (in one database transaction) reserves limits and
+        holds the funds. The credential is channel-specific and exclusive:
+
+        - **Merchant session:** `pin` — the account owner's six-digit PIN.
+        - **Branch supervisor session:** `pin` — the supervisor's six-digit
+          PIN. The approver must be a supervisor who is not the creator
+          (`SELF_APPROVAL_FORBIDDEN`).
+        - **App backend:** `consentToken` — the single-use wallet-auth
+          consent token, bound to the transfer's snapshot hash and
+          short-lived.
+
+        A `consentToken` is rejected for merchant and branch sessions, and
+        a `pin` is rejected for the app backend. Reusing an expired,
+        already-used or mismatched token answers `403` with
+        `CONSENT_EXPIRED`, `CONSENT_REUSED` or `CONSENT_MISMATCH`
+        respectively. For branch transfers the customer's own consent is a
+        separate step: see `/customer-consent`.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/TransferId'
@@ -519,8 +744,10 @@ paths:
             schema:
               $ref: '#/components/schemas/ApproveTransferRequest'
             examples:
-              approveTransfer:
-                $ref: 'examples/remittance.transfers.approve.request.json'
+              approveByPin:
+                $ref: 'examples/remittance.transfers.approve.request.pin.json'
+              approveByConsentToken:
+                $ref: 'examples/remittance.transfers.approve.request.consentToken.json'
       responses:
         '200':
           description: Approved; funds held and dispatch scheduled.
@@ -531,6 +758,91 @@ paths:
               examples:
                 approveTransfer:
                   $ref: 'examples/remittance.transfers.approve.response.json'
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /v1/remittance/transfers/{transferId}/customer-consent:
+    post:
+      tags: [Branch]
+      operationId: startCustomerConsent
+      summary: Start branch customer consent for a transfer
+      description: |
+        Branch-only pre-approval step: asks the customer to consent to the
+        exact transfer content. Starts an OTP challenge to the customer's
+        phone (or a paper signature reference), bound to the transfer's
+        content hash. The returned `challengeId` must be completed with
+        `/customer-consent/verify` before approval.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/TransferId'
+      security:
+        - branchStaffSession: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerConsentStart'
+            examples:
+              start:
+                $ref: 'examples/branch.transfers.customerConsent.start.request.json'
+      responses:
+        '201':
+          description: Consent challenge started.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerConsentStartResult'
+              examples:
+                start:
+                  $ref: 'examples/branch.transfers.customerConsent.start.response.json'
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /v1/remittance/transfers/{transferId}/customer-consent/verify:
+    post:
+      tags: [Branch]
+      operationId: verifyCustomerConsent
+      summary: Verify branch customer consent
+      description: |
+        Completes the consent challenge: the customer's OTP (or the
+        captured signature reference) is checked against the challenge
+        bound to the transfer content hash. On success the transfer may
+        then be approved by a supervisor.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/TransferId'
+      security:
+        - branchStaffSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerConsentVerify'
+            examples:
+              verify:
+                $ref: 'examples/branch.transfers.customerConsent.verify.request.json'
+      responses:
+        '200':
+          description: Consent verified.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerConsentVerifyResult'
+              examples:
+                verify:
+                  $ref: 'examples/branch.transfers.customerConsent.verify.response.json'
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -574,6 +886,7 @@ paths:
               examples:
                 cancelTransfer:
                   $ref: 'examples/remittance.transfers.cancel.response.json'
+        '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -624,6 +937,11 @@ paths:
       tags: [Payment Intents]
       operationId: getPaymentIntent
       summary: Get a payment intent
+      description: |
+        Full payment-intent state, including every receipt, any payment
+        exceptions (late, duplicate, excess, unmatched), and the customer's
+        outstanding liability with repayment progress and the verified
+        repayment destination.
       parameters:
         - $ref: '#/components/parameters/PaymentIntentId'
       security:
@@ -651,16 +969,20 @@ paths:
       description: |
         Ordered, cursor-based feed of transfer/payment events used to
         recover webhooks that were lost. Pass `after` with the last
-        `cursor` you saw; events are returned in ascending order.
+        `cursor` you saw; events are returned in ascending order and the
+        cursor is EXCLUSIVE. `nextCursor` is the sequence of the last
+        returned event; pass it unchanged as `after` — do not increment
+        it.
       parameters:
         - name: after
           in: query
           required: false
-          description: Opaque cursor from the previous page (or event id).
+          description: Opaque cursor from the previous page (a sequence, or an event id).
           schema:
             type: string
         - $ref: '#/components/parameters/PageLimit'
       security:
+        - merchantSession: []
         - appBackendService: []
       responses:
         '200':
@@ -710,6 +1032,7 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
         '500': {$ref: '#/components/responses/InternalError'}
     post:
@@ -717,11 +1040,18 @@ paths:
       operationId: registerBranchCustomer
       summary: Register a new branch customer
       description: |
-        Registers a walk-in customer: the officer captures KTP and face
-        photos, which are processed through the same Verihubs checks (not
-        just the officer's eyes), plus an OTP to the customer's phone.
-        A supervisor — never the officer who captured the KYC — approves
-        it.
+        Registers a walk-in customer in two stages, both on this endpoint.
+
+        1. **Start** (no `otp`): the officer captures KTP and face photos
+           and submits `dateOfBirth`; the platform runs the same Verihubs
+           checks and answers with `otpChallengeId`, the OTP challenge
+           already sent to the customer's phone.
+        2. **Verify**: the officer resubmits the same identity with the
+           six-digit `otp` and a `kycDocuments` entry of type `OTP` whose
+           `reference` is the `otpChallengeId`.
+
+        A supervisor — never the officer who captured the KYC — decides the
+        registration (see `/kyc-decision`).
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       security:
@@ -733,8 +1063,10 @@ paths:
             schema:
               $ref: '#/components/schemas/BranchCustomerRegister'
             examples:
-              registerBranchCustomer:
+              start:
                 $ref: 'examples/branch.customers.register.request.json'
+              verify:
+                $ref: 'examples/branch.customers.register.verify.request.json'
       responses:
         '201':
           description: Customer registered; KYC pending.
@@ -752,16 +1084,89 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
         '500': {$ref: '#/components/responses/InternalError'}
+        '503': {$ref: '#/components/responses/PartnerUnavailable'}
+  /v1/branch/customers/{customerId}:
+    get:
+      tags: [Branch]
+      operationId: getBranchCustomer
+      summary: Branch customer detail (B1 read model)
+      description: |
+        The B1 read model for a linked customer: masked identity, name,
+        KYC tier, KYC expiry, the per-check results with their thresholds,
+        and the supervisor decision state.
+      parameters:
+        - $ref: '#/components/parameters/CustomerId'
+      security:
+        - branchStaffSession: []
+      responses:
+        '200':
+          description: Customer detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BranchCustomer'
+              examples:
+                getBranchCustomer:
+                  $ref: 'examples/branch.customers.get.response.json'
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /v1/branch/customers/{customerId}/kyc-decision:
+    post:
+      tags: [Branch]
+      operationId: decideBranchCustomerKyc
+      summary: Supervisor KYC decision
+      description: |
+        A supervisor approves or rejects the pending KYC. The decision is
+        recorded with the supervisor's identity; the capturing officer can
+        never decide their own capture. Approval raises the customer to a
+        full-KYC sender eligible for remittance.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/CustomerId'
+      security:
+        - branchStaffSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KycDecision'
+            examples:
+              approve:
+                $ref: 'examples/branch.customers.kycDecision.request.json'
+      responses:
+        '200':
+          description: Decision recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BranchCustomer'
+              examples:
+                decided:
+                  $ref: 'examples/branch.customers.get.response.json'
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '500': {$ref: '#/components/responses/InternalError'}
   /v1/branch/cash-receipts:
     post:
       tags: [Branch]
       operationId: createCashReceipt
       summary: Record a cash receipt
       description: |
-        Records cash handed over by a customer, with a numbered receipt and
-        an immediate notification to the customer's phone. The transfer may
-        only be sent after this receipt is recorded; the cash does not add
-        to the branch float.
+        Records cash handed over by a customer against an existing
+        transfer. `transferId` is REQUIRED and `amount.total` must equal
+        the transfer's total. The transfer may only be sent after this
+        receipt is recorded; the cash does not add to the branch float.
+        Customer consent for the transfer content is the separate
+        `/customer-consent` step, not a field on this request.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       security:
@@ -788,8 +1193,34 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /v1/branch/cash-receipts/{receiptId}:
+    get:
+      tags: [Branch]
+      operationId: getCashReceipt
+      summary: Get a cash receipt
+      description: Reloads a previously recorded receipt/confirmation.
+      parameters:
+        - $ref: '#/components/parameters/ReceiptId'
+      security:
+        - branchStaffSession: []
+      responses:
+        '200':
+          description: Receipt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CashReceipt'
+              examples:
+                getCashReceipt:
+                  $ref: 'examples/branch.cashReceipts.create.response.json'
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
         '500': {$ref: '#/components/responses/InternalError'}
   /v1/branch/refunds-owed:
@@ -800,7 +1231,10 @@ paths:
       description: |
         Open liabilities: money that must reach the customer but has not
         yet, with proof of refund required to close each one. Ageing items
-        block the branch from sending.
+        block the branch from sending. The response also carries the B3
+        summary — cash in drawer, total owed, and the total per reason.
+        `nextCursor` is the `id` of the last returned refund; pass it as
+        `cursor` (exclusive).
       parameters:
         - $ref: '#/components/parameters/PageCursor'
         - $ref: '#/components/parameters/PageLimit'
@@ -816,8 +1250,131 @@ paths:
               examples:
                 listRefundsOwed:
                   $ref: 'examples/branch.refundsOwed.list.response.json'
+        '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '500': {$ref: '#/components/responses/InternalError'}
+    post:
+      tags: [Branch]
+      operationId: proposeRefundOwed
+      summary: Propose a refund owed to a customer
+      description: |
+        Maker step: a staff member proposes a refund (amount, reason and
+        the chosen repayment method). The proposal must then be approved
+        by a supervisor before it can be settled.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      security:
+        - branchStaffSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefundPropose'
+            examples:
+              propose:
+                $ref: 'examples/branch.refundsOwed.propose.request.json'
+      responses:
+        '201':
+          description: Refund proposed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefundOwed'
+              examples:
+                proposed:
+                  $ref: 'examples/branch.refundsOwed.propose.response.json'
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /v1/branch/refunds-owed/{refundId}/approve:
+    post:
+      tags: [Branch]
+      operationId: approveRefundOwed
+      summary: Supervisor approval of a refund
+      description: |
+        Checker step: a supervisor (not the proposer) approves or rejects
+        the proposal.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/RefundId'
+      security:
+        - branchStaffSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefundApprove'
+            examples:
+              approve:
+                $ref: 'examples/branch.refundsOwed.approve.request.json'
+      responses:
+        '200':
+          description: Refund decision recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefundOwed'
+              examples:
+                approved:
+                  $ref: 'examples/branch.refundsOwed.approve.response.json'
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /v1/branch/refunds-owed/{refundId}/settle:
+    post:
+      tags: [Branch]
+      operationId: settleRefundOwed
+      summary: Settle a refund with proof
+      description: |
+        Settles an approved refund with proof that the money reached the
+        customer: either a cash-handover reference (customer signed) or a
+        bank transfer to the customer's verified account. Settlement
+        closes the liability; restoring the branch float alone never
+        closes it.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/RefundId'
+      security:
+        - branchStaffSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefundSettle'
+            examples:
+              settle:
+                $ref: 'examples/branch.refundsOwed.settle.request.json'
+      responses:
+        '200':
+          description: Refund settled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefundOwed'
+              examples:
+                settled:
+                  $ref: 'examples/branch.refundsOwed.settle.response.json'
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
         '500': {$ref: '#/components/responses/InternalError'}
   /v1/branch/till-close:
@@ -826,8 +1383,11 @@ paths:
       operationId: closeTill
       summary: Close the daily till
       description: |
-        Daily till close: cash in the drawer must reconcile with receipts
-        minus bank deposits. Any discrepancy is returned and the branch is
+        Daily till close for a business date. The platform computes
+        `openingCash + receiptsTotal − bankDeposit − cashRefunds` and
+        compares it with `countedCash`. `discrepancy` is the SIGNED
+        difference (`counted − expected`): negative is a shortage, positive
+        a surplus. Any non-zero discrepancy is returned and the branch is
         blocked from sending until it is explained.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -855,6 +1415,7 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
@@ -866,10 +1427,13 @@ webhooks:
       operationId: transferUpdatedWebhook
       summary: Signed transfer status update
       description: |
-        Delivered by core-api to the app backend's webhook URL. Signed
-        (HMAC-SHA512), carries an event `sequence` and `version` so the
-        receiver can persist-then-ack and safely deduplicate out-of-order
-        or repeated deliveries.
+        Delivered by core-api to the app backend's webhook URL, signed
+        with the webhook recipe under `components/securitySchemes/
+        webhookSignature`. Carries an event `id`, `sequence` and `version`
+        so the receiver can persist-then-ack and safely deduplicate
+        out-of-order or repeated deliveries: deduplication is by event
+        `id` (this webhook deliberately has NO `Idempotency-Key` header —
+        see the ground rules).
       security:
         - webhookSignature: []
       requestBody:
@@ -891,41 +1455,69 @@ components:
       scheme: bearer
       bearerFormat: merchant session token
       description: |
-        Merchant portal session (portal BFF, single sign-on). The portal is
-        the channel for account owners who send themselves.
+        Merchant portal session (portal BFF, single sign-on). In addition
+        to the bearer token the request MUST carry the service signature
+        headers below (core-api installs `EchoServiceSignature` on every
+        remittance route):
+
+        - `Authorization: Bearer <JWT session token>`
+        - `X-CLIENT-KEY`: the client id that issued the session.
+        - `X-TIMESTAMP`: RFC 3339 timestamp of the request.
+        - `X-SIGNATURE`: `base64(HMAC-SHA512(secret, METHOD:path:token:sha256hex(compact(body)):timestamp))`
+          where `secret` is the session's secret key, `token` is the raw
+          JWT, `path` is the request path without the query string,
+          `compact(body)` is the JSON body with all insignificant
+          whitespace removed (a multipart body hashes as the empty string),
+          and `sha256hex` is the lowercase hex SHA-256 digest. This is the
+          `VerifyServiceSignature` recipe in core-api.
     branchStaffSession:
       type: http
       scheme: bearer
       bearerFormat: branch staff session token
       description: |
         Branch portal session. Branch staff see only customers linked to
-        their branch and only masked data; supervisors additionally approve
-        transfers and close the till.
+        their branch and only masked data; supervisors additionally
+        approve transfers and close the till. The request MUST carry the
+        same signature headers as `merchantSession` (X-CLIENT-KEY,
+        X-SIGNATURE, X-TIMESTAMP over the bearer token).
     appBackendService:
       type: http
       scheme: bearer
       bearerFormat: app backend service credential
       description: |
-        Service credential of the mobile app's thin backend. The backend can
-        never create consent on its own; it forwards wallet-auth's signed
-        per-transaction consent token together with every money action.
-    consentToken:
-      type: http
-      scheme: bearer
-      bearerFormat: one-time consent token
-      description: |
-        Per-transaction consent token issued by wallet-auth after a PIN
-        check. Single-use, bound to the transaction content hash, device and
-        session, and short-lived. Presented in the `consentToken` field of
-        the approve request.
+        Service credential of the mobile app's thin backend. The service
+        credential identifies the backend, NOT the consumer; every request
+        on behalf of a consumer MUST also send `X-Consumer-Subject` — the
+        wallet-auth subject of the logged-in user. The platform resolves
+        the subject to a party through its identity links; a request whose
+        subject is not linked to the party it addresses (or whose party
+        does not own the addressed recipient/transfer) answers `403`
+        `PERMISSION_DENIED`. The backend can never create consent on its
+        own; it forwards wallet-auth's signed per-transaction consent
+        token together with every money action.
     webhookSignature:
       type: apiKey
       in: header
-      name: X-Signature
+      name: X-SIGNATURE
       description: |
-        HMAC-SHA512 signature of the webhook body (compact JSON), as the
-        shared signing scheme in this repo defines it. Also carries
-        `X-Service-Id` and `X-Timestamp` headers.
+        Signature of the inbound `transfer.updated` webhook. The exact
+        recipe:
+
+        - Canonical string:
+          `METHOD:PATH:SERVICE_ID:sha256hex(compact(body)):TIMESTAMP`
+          where `METHOD` is `POST`, `PATH` is the webhook URL path without
+          the query string, `SERVICE_ID` is core-api's service id,
+          `compact(body)` is the JSON body with insignificant whitespace
+          removed, and `sha256hex` is the lowercase hex SHA-256 digest.
+        - `X-SIGNATURE`: `base64(HMAC-SHA512(secret, canonicalString))`.
+        - `X-SERVICE-ID`: core-api's service id (repeated in the header).
+        - `X-TIMESTAMP`: RFC 3339 timestamp of the delivery; deliveries
+          older than 5 minutes (or in the future) are rejected as replays.
+        - The receiver verifies the signature before doing any other work,
+          then deduplicates by the body's event `id`.
+        - A worked test vector (secret, body, canonical string, expected
+          signature) is asserted by `spec_test.go` in
+          `TestWebhookSignatureVector`.
   parameters:
     IdempotencyKey:
       name: Idempotency-Key
@@ -934,12 +1526,25 @@ components:
       description: |
         Required on every mutating request. Replaying the same key returns
         the first result; the same key with different content is rejected
-        `409` with code `IDEMPOTENCY_KEY_REUSED`.
+        `409` with code `IDEMPOTENCY_KEY_REUSED`. A failed mutation is
+        persisted under its key: replaying it replays the same failure.
       schema:
         type: string
         minLength: 8
         maxLength: 128
       example: 9f2f6b3a-7b81-4c3d-9b2a-1e8b2f0c7d41
+    ConsumerSubject:
+      name: X-Consumer-Subject
+      in: header
+      required: true
+      description: |
+        App backend only: the wallet-auth subject of the logged-in
+        consumer the request acts on behalf of. See `appBackendService`.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+      example: wsubject_9f2f6b3a7b814c3d9b2a1e8b2f0c7d41
     PartyId:
       name: partyId
       in: path
@@ -950,6 +1555,7 @@ components:
       name: recipientId
       in: path
       required: true
+      description: Recipient version id.
       schema:
         $ref: '#/components/schemas/Uuid'
     TransferId:
@@ -967,21 +1573,40 @@ components:
       required: true
       schema:
         $ref: '#/components/schemas/Uuid'
+    CustomerId:
+      name: customerId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Uuid'
+    ReceiptId:
+      name: receiptId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Uuid'
+    RefundId:
+      name: refundId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Uuid'
     OriginCountry:
       name: originCountry
       in: query
       required: false
       schema:
-        $ref: '#/components/schemas/Currency'
-      description: ISO 3166-1 alpha-2 country code.
+        $ref: '#/components/schemas/CountryCode'
+      description: ISO 3166-1 alpha-2 origin country code.
+      example: ID
     DestinationCountry:
       name: destinationCountry
       in: query
       required: true
       description: ISO 3166-1 alpha-2 country code.
       schema:
-        type: string
-        pattern: '^[A-Z]{2}$'
+        $ref: '#/components/schemas/CountryCode'
+      example: MY
     DestinationCurrency:
       name: destinationCurrency
       in: query
@@ -996,11 +1621,31 @@ components:
       schema:
         type: string
         maxLength: 64
+    RoutingChannel:
+      name: routingChannel
+      in: query
+      required: false
+      description: Routing channel; required when a corridor has more than one.
+      schema:
+        type: string
+        enum: [INSTANT, REGULAR]
+    ClientReference:
+      name: clientReference
+      in: query
+      required: false
+      description: |
+        Client business reference; when given, the result contains at most
+        the one transfer that owns it (timeout recovery).
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+      example: REF-20261217-0001
     PageCursor:
       name: cursor
       in: query
       required: false
-      description: Opaque cursor from the previous page.
+      description: Opaque cursor from the previous page (exclusive).
       schema:
         type: string
     PageLimit:
@@ -1076,6 +1721,15 @@ components:
           examples:
             tooManyRequests:
               $ref: 'examples/errors.tooManyRequests.json'
+    PartnerUnavailable:
+      description: Partner provider unavailable.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            partnerUnavailable:
+              $ref: 'examples/errors.partnerUnavailable.json'
     InternalError:
       description: Server error.
       content:
@@ -1102,9 +1756,16 @@ components:
       type: string
       description: |
         Decimal money amount as a string (never a float). Plain notation,
-        up to 17 integer digits and 2 decimal places.
+        up to 17 integer digits and 2 decimal places, non-negative.
       pattern: '^\d{1,17}(\.\d{1,2})?$'
       examples: ['2500000.00', '0.00']
+    SignedAmount:
+      type: string
+      description: |
+        Signed decimal money amount as a string (never a float). A leading
+        minus denotes a negative amount (e.g. a till shortage).
+      pattern: '^-?\d{1,17}(\.\d{1,2})?$'
+      examples: ['-125000.00', '125000.00', '0.00']
     RateValue:
       type: string
       description: Exchange rate as a decimal string (never a float).
@@ -1124,9 +1785,19 @@ components:
           $ref: '#/components/schemas/Currency'
         amount:
           $ref: '#/components/schemas/Amount'
+    SignedMoneyAmount:
+      type: object
+      required: [currency, amount]
+      properties:
+        currency:
+          $ref: '#/components/schemas/Currency'
+        amount:
+          $ref: '#/components/schemas/SignedAmount'
     ErrorCode:
       type: string
-      description: Stable machine-readable error code.
+      description: |
+        Stable machine-readable error code. Codes that appear in responses
+        are extensible: clients must tolerate unknown values.
       enum:
         - INVALID_REQUEST
         - UNAUTHENTICATED
@@ -1138,7 +1809,7 @@ components:
         - STATE_CONFLICT
         - CONSENT_INVALID
         - CONSENT_EXPIRED
-        - CONSENT_ALREADY_USED
+        - CONSENT_REUSED
         - CONSENT_MISMATCH
         - KYC_REQUIRED
         - KYC_EXPIRED
@@ -1167,7 +1838,10 @@ components:
           type: boolean
           description: |
             True when a safe retry of the same request (with the same
-            Idempotency-Key) is expected to succeed.
+            Idempotency-Key) is expected to succeed. Mutations persist
+            their error response under the key; retrying the key replays
+            the same failure, so a failed mutation is retried with a NEW
+            key only after the current state is re-read.
         requestId:
           $ref: '#/components/schemas/Uuid'
         details:
@@ -1183,19 +1857,9 @@ components:
     TransferStatus:
       type: string
       description: |
-        User-facing transfer status. It is derived from three internal
-        facts (design section 5) and mapped as follows:
-
-        | Status | Internal state (exec / funding / case) |
-        |---|---|
-        | MENUNGGU_BAYAR | `CREATED` with `funding_state=NONE`; VA issued, payment not yet confirmed |
-        | MENUNGGU_PERSETUJUAN | `CREATED`; waiting for approval (business / branch) |
-        | DIPROSES | `APPROVED`, `DISPATCHING`, `ACCEPTED`, or `SENT` not yet `CAPTURED`; funds `HELD` |
-        | BELUM_PASTI | `UNKNOWN`; dispatch outcome uncertain, funds stay `HELD`, case may be `OPEN` |
-        | TERKIRIM | `SENT` and `CAPTURED`; money captured |
-        | GAGAL_DANA_KEMBALI | `PARTNER_FAILED` / `RELEASE_PENDING` / `RELEASED`; funds returning or returned |
-        | KEDALUWARSA | `EXPIRED` (quote/approval deadline passed) |
-        | DITOLAK | `REJECTED` or `FUNDING_REFUSED` (no funds were held) |
+        User-facing transfer status. Derived from three internal facts and
+        mapped with the precedence table in the document header. Values in
+        responses are extensible: clients must tolerate unknown values.
       enum:
         - MENUNGGU_BAYAR
         - MENUNGGU_PERSETUJUAN
@@ -1205,9 +1869,40 @@ components:
         - GAGAL_DANA_KEMBALI
         - KEDALUWARSA
         - DITOLAK
+    FundingState:
+      type: string
+      description: Where the transfer's money currently is.
+      enum:
+        - HELD
+        - CAPTURED
+        - RELEASED
+        - REFUND_TO_CUSTOMER_PENDING
+        - REFUNDED_TO_CUSTOMER
+    Funding:
+      type: object
+      required: [state, amount]
+      description: |
+        Where the money is. Absent before any funds have been held.
+        `RELEASED` means returned to the funding account (the sender's own
+        source); `REFUND_TO_CUSTOMER_PENDING` means owed to the customer
+        and not yet paid back; `REFUNDED_TO_CUSTOMER` means the repayment
+        reached the customer.
+      properties:
+        state:
+          $ref: '#/components/schemas/FundingState'
+        amount:
+          $ref: '#/components/schemas/MoneyAmount'
+        heldAt:
+          $ref: '#/components/schemas/DateTime'
+        capturedAt:
+          $ref: '#/components/schemas/DateTime'
+        releasedAt:
+          $ref: '#/components/schemas/DateTime'
+        refundedToCustomerAt:
+          $ref: '#/components/schemas/DateTime'
     KYCLevel:
       type: string
-      description: Consumer KYC level.
+      description: Consumer KYC level. Only PENUH may send remittances.
       enum:
         - TERDAFTAR
         - DASAR
@@ -1243,6 +1938,81 @@ components:
           type: integer
           format: int64
           minimum: 1
+    MaskedParty:
+      type: object
+      required: [id, name, maskedIdentity]
+      description: Masked party projection; full identity never leaves the platform.
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        name:
+          type: string
+        maskedIdentity:
+          type: string
+        kycLevel:
+          $ref: '#/components/schemas/KYCLevel'
+    ActorRef:
+      type: object
+      required: [actorId, displayName]
+      properties:
+        actorId:
+          $ref: '#/components/schemas/Uuid'
+        displayName:
+          type: string
+    PayerRef:
+      type: object
+      required: [partyId, displayName, kind]
+      properties:
+        partyId:
+          $ref: '#/components/schemas/Uuid'
+        displayName:
+          type: string
+        kind:
+          type: string
+          enum: [CUSTOMER, BRANCH_FLOAT, MERCHANT_ACCOUNT]
+    FundingAccountRef:
+      type: object
+      required: [accountId, kind]
+      properties:
+        accountId:
+          $ref: '#/components/schemas/Uuid'
+        kind:
+          type: string
+          enum: [BRANCH_FLOAT, MERCHANT_ACCOUNT, CUSTOMER_BALANCE]
+        displayName:
+          type: string
+    StaffRef:
+      type: object
+      required: [staffId, displayName]
+      properties:
+        staffId:
+          $ref: '#/components/schemas/Uuid'
+        displayName:
+          type: string
+        branchId:
+          $ref: '#/components/schemas/Uuid'
+    TimelineEvent:
+      type: object
+      required: [type, at, actor]
+      properties:
+        type:
+          type: string
+          enum: [CREATED, APPROVED, PAID, DISPATCHED, SENT, CAPTURED, REFUND_INITIATED, REFUNDED, CANCELLED, EXPIRED, REJECTED]
+        at:
+          $ref: '#/components/schemas/DateTime'
+        actor:
+          $ref: '#/components/schemas/ActorRef'
+    TransferProof:
+      type: object
+      required: [type, reference]
+      properties:
+        type:
+          type: string
+          enum: [DELIVERY_PROOF, REFUND_PROOF]
+        reference:
+          type: string
+        capturedAt:
+          $ref: '#/components/schemas/DateTime'
     PartyCreate:
       type: object
       required: [identityType, identityNumber, nationality, phone]
@@ -1278,39 +2048,68 @@ components:
             faceCompareScore:
               type: number
               description: Score of a fresh KYC face-compare against the party.
+    KycDocument:
+      type: object
+      required: [type, reference]
+      properties:
+        type:
+          type: string
+          enum: [ID_CARD, SELFIE, FACE_MATCH, OTP, AML_REPORT, ID_CARD_PHOTO, FACE_PHOTO]
+        reference:
+          type: string
+    KycCheck:
+      type: object
+      required: [type, passed]
+      description: |
+        One evidence check with its score, unit and deciding threshold.
+        Score unit is always PERCENT (0–100): liveness passes at >= 95 and
+        face-compare at >= 70 (RANCANGAN §17).
+      properties:
+        type:
+          type: string
+          enum: [IDENTITY, LIVENESS, FACE_MATCH, AML, OTP]
+        reference:
+          type: string
+          description: Provider's per-check reference.
+        score:
+          type: number
+          minimum: 0
+          maximum: 100
+        unit:
+          type: string
+          enum: [PERCENT]
+        threshold:
+          type: number
+          minimum: 0
+          maximum: 100
+        passed:
+          type: boolean
+        checkedAt:
+          $ref: '#/components/schemas/DateTime'
     KycSubmission:
       type: object
-      required: [provider, reference, checkedAt, level]
+      required: [provider, checkedAt, checks]
       properties:
         provider:
           type: string
           enum: [VERIHUBS, BRANCH_OFFICER, MERCHANT_KYC, MANUAL]
         reference:
           type: string
-          description: Provider's per-check reference.
+          description: Provider's overall submission reference.
         checkedAt:
           $ref: '#/components/schemas/DateTime'
-        score:
-          type: object
-          description: Provider thresholds for this check.
-          properties:
-            liveness:
-              type: number
-            faceCompare:
-              type: number
         level:
           $ref: '#/components/schemas/KYCLevel'
+          description: The level this evidence supports, when applicable.
+        checks:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/KycCheck'
         documents:
           type: array
           items:
-            type: object
-            required: [type, reference]
-            properties:
-              type:
-                type: string
-                enum: [ID_CARD, SELFIE, FACE_MATCH, OTP, AML_REPORT]
-              reference:
-                type: string
+            $ref: '#/components/schemas/KycDocument'
     KycResult:
       type: object
       required: [partyId, version, level, status, createdAt]
@@ -1326,6 +2125,10 @@ components:
         status:
           type: string
           enum: [ACCEPTED, PENDING_REVIEW, REJECTED]
+        checks:
+          type: array
+          items:
+            $ref: '#/components/schemas/KycCheck'
         expiresAt:
           $ref: '#/components/schemas/DateTime'
         createdAt:
@@ -1379,6 +2182,12 @@ components:
           $ref: '#/components/schemas/MoneyAmount'
         maxAmount:
           $ref: '#/components/schemas/MoneyAmount'
+        arrivalEstimate:
+          type: string
+          description: Human-readable arrival estimate from corridor config.
+        accountVerificationSupported:
+          type: boolean
+          description: Whether recipient accounts can be verified before dispatch.
         services:
           type: array
           items:
@@ -1399,27 +2208,9 @@ components:
     Rate:
       type: object
       required: [originCountry, destinationCountry, destinationCurrency, service, fxRate, estimated, validFrom, validUntil]
-      properties:
-        originCountry:
-          $ref: '#/components/schemas/CountryCode'
-        destinationCountry:
-          $ref: '#/components/schemas/CountryCode'
-        destinationCurrency:
-          $ref: '#/components/schemas/Currency'
-        service:
-          type: string
-        fxRate:
-          $ref: '#/components/schemas/RateValue'
-        estimated:
-          type: boolean
-          description: Always true for display rates.
-        validFrom:
-          $ref: '#/components/schemas/DateTime'
-        validUntil:
-          $ref: '#/components/schemas/DateTime'
-    QuoteCreate:
-      type: object
-      required: [originCountry, destinationCountry, destinationCurrency, service, sourceAmount]
+      description: |
+        Indicative SELL rate: origin-currency units (IDR) per 1 unit of
+        the destination currency.
       properties:
         originCountry:
           $ref: '#/components/schemas/CountryCode'
@@ -1432,8 +2223,49 @@ components:
         routingChannel:
           type: string
           enum: [INSTANT, REGULAR]
+        fxRate:
+          $ref: '#/components/schemas/RateValue'
+        estimated:
+          type: boolean
+          description: Always true for display rates.
+        arrivalEstimate:
+          type: string
+        minAmount:
+          $ref: '#/components/schemas/MoneyAmount'
+        maxAmount:
+          $ref: '#/components/schemas/MoneyAmount'
+        validFrom:
+          $ref: '#/components/schemas/DateTime'
+        validUntil:
+          $ref: '#/components/schemas/DateTime'
+    QuoteCreate:
+      type: object
+      required: [originCountry, destinationCountry, destinationCurrency, service]
+      description: |
+        Lock a rate. Send exactly ONE of `sourceAmount` (send mode) or
+        `destinationAmount` (receive mode).
+      properties:
+        originCountry:
+          $ref: '#/components/schemas/CountryCode'
+        destinationCountry:
+          $ref: '#/components/schemas/CountryCode'
+        destinationCurrency:
+          $ref: '#/components/schemas/Currency'
+        service:
+          type: string
+        routingChannel:
+          type: string
+          enum: [INSTANT, REGULAR]
+        customerPartyId:
+          $ref: '#/components/schemas/Uuid'
+          description: Branch only; the customer the quote is attributed to.
         sourceAmount:
           $ref: '#/components/schemas/MoneyAmount'
+        destinationAmount:
+          $ref: '#/components/schemas/MoneyAmount'
+      oneOf:
+        - required: [sourceAmount]
+        - required: [destinationAmount]
     FeeBreakdown:
       type: object
       required: [transferFee, adminFee, total]
@@ -1464,6 +2296,10 @@ components:
           enum: [INSTANT, REGULAR]
         fxRate:
           $ref: '#/components/schemas/RateValue'
+        arrivalEstimate:
+          type: string
+        customerPartyId:
+          $ref: '#/components/schemas/Uuid'
         source:
           $ref: '#/components/schemas/MoneyAmount'
           description: Principal the customer sends.
@@ -1489,8 +2325,16 @@ components:
     Recipient:
       type: object
       required: [id, version, fullName, destinationCountry, destinationCurrency, service, status, createdAt]
+      description: |
+        A recipient VERSION. `id` is the version id — a NEW UUID for every
+        version; `version` is the monotonic version number within the
+        lineage. `lineageId` is the stable lineage key shared by all
+        versions of one recipient. A transfer freezes the version id it
+        was created with.
       properties:
         id:
+          $ref: '#/components/schemas/Uuid'
+        lineageId:
           $ref: '#/components/schemas/Uuid'
         version:
           type: integer
@@ -1506,6 +2350,12 @@ components:
           $ref: '#/components/schemas/Currency'
         service:
           type: string
+        relationship:
+          type: string
+          description: Sender–recipient relationship code (see reference-data).
+        purposeCode:
+          type: string
+          description: Default transfer purpose for this recipient.
         creditParty:
           type: object
           properties:
@@ -1519,7 +2369,9 @@ components:
               type: string
         status:
           type: string
-          enum: [ACTIVE, BLOCKED]
+          enum: [PENDING_REGISTRATION, ACTIVE, BLOCKED]
+        lastUsedAt:
+          $ref: '#/components/schemas/DateTime'
         createdAt:
           $ref: '#/components/schemas/DateTime'
         updatedAt:
@@ -1527,6 +2379,17 @@ components:
     RecipientCreate:
       type: object
       required: [fullName, destinationCountry, destinationCurrency, service]
+      description: |
+        Service-specific required fields:
+
+        | service | required `creditParty` fields |
+        |---|---|
+        | `BankAccount`, `BiFAST`, `LLG`, `RTGS`, `RTOL` | `accountNumber`, `bankCode` |
+        | `eWallet`, `Alipay`, `WeChatPay`, `UnionPay` | `accountNumber` |
+        | `CashPickup` | none (recipient identified at pickup) |
+
+        `dependentRequired` enforces the `creditParty` presence for bank
+        services; its own fields are enforced by the platform.
       properties:
         fullName:
           type: string
@@ -1541,6 +2404,13 @@ components:
           $ref: '#/components/schemas/Currency'
         service:
           type: string
+        relationship:
+          type: string
+        purposeCode:
+          type: string
+        customerPartyId:
+          $ref: '#/components/schemas/Uuid'
+          description: Branch only; the customer who owns this recipient.
         creditParty:
           type: object
           properties:
@@ -1552,8 +2422,21 @@ components:
               type: string
             accountHolderName:
               type: string
+      dependentRequired:
+        BankAccount: [creditParty]
+        BiFAST: [creditParty]
+        LLG: [creditParty]
+        RTGS: [creditParty]
+        RTOL: [creditParty]
+        eWallet: [creditParty]
+        Alipay: [creditParty]
+        WeChatPay: [creditParty]
+        UnionPay: [creditParty]
     RecipientUpdate:
       type: object
+      description: |
+        Partial update; country and identity are immutable. Produces a NEW
+        version with a NEW id.
       properties:
         fullName:
           type: string
@@ -1561,6 +2444,12 @@ components:
           $ref: '#/components/schemas/Currency'
         service:
           type: string
+        relationship:
+          type: string
+        purposeCode:
+          type: string
+        customerPartyId:
+          $ref: '#/components/schemas/Uuid'
         creditParty:
           type: object
           properties:
@@ -1582,6 +2471,59 @@ components:
             $ref: '#/components/schemas/Recipient'
         nextCursor:
           type: string
+          description: Last returned recipient version id (exclusive cursor).
+    ReferenceDataEntry:
+      type: object
+      required: [code, label]
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        bankCode:
+          type: string
+        bankName:
+          type: string
+        country:
+          $ref: '#/components/schemas/CountryCode'
+        active:
+          type: boolean
+    ReferenceDataList:
+      type: object
+      required: [type, items]
+      properties:
+        type:
+          type: string
+          enum: [purpose, relationship, bank]
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReferenceDataEntry'
+    RemittanceSummary:
+      type: object
+      required: [channel, asOf]
+      description: |
+        Merchant view: `availableBalance`, `heldBalance` and `limits`.
+        Branch view: `floatBalance`, `owedRefundsTotal`; pass
+        `customerPartyId` to also receive that customer's `limits`.
+      properties:
+        channel:
+          type: string
+          enum: [MERCHANT, BRANCH]
+        asOf:
+          $ref: '#/components/schemas/DateTime'
+        availableBalance:
+          $ref: '#/components/schemas/MoneyAmount'
+        heldBalance:
+          $ref: '#/components/schemas/MoneyAmount'
+        floatBalance:
+          $ref: '#/components/schemas/MoneyAmount'
+        owedRefundsTotal:
+          $ref: '#/components/schemas/MoneyAmount'
+        customerPartyId:
+          $ref: '#/components/schemas/Uuid'
+        limits:
+          $ref: '#/components/schemas/Limits'
     TransferAmounts:
       type: object
       required: [principal, fee, total]
@@ -1605,6 +2547,12 @@ components:
           $ref: '#/components/schemas/Uuid'
         recipientId:
           $ref: '#/components/schemas/Uuid'
+          description: Recipient version id (the id of the version to freeze).
+        clientReference:
+          type: string
+          description: |
+            Optional client business reference, unique per account, usable
+            for timeout recovery via `?clientReference=`.
         purposeCode:
           type: string
         fundSource:
@@ -1612,11 +2560,14 @@ components:
           enum: [SALARY, BUSINESS, SAVINGS, REMITTANCE, OTHER]
         description:
           type: string
+        customerPartyId:
+          $ref: '#/components/schemas/Uuid'
+          description: Branch only; the customer the transfer is made for.
         amounts:
           $ref: '#/components/schemas/TransferAmounts'
         consentToken:
           type: string
-          description: Optional at create; required at approve.
+          description: App only; optional at create, required at approve.
     PaymentIntentRef:
       type: object
       required: [id, vaNumber, bankCode, bankName, amount, status, expiresAt]
@@ -1637,13 +2588,13 @@ components:
           $ref: '#/components/schemas/DateTime'
     Transfer:
       type: object
-      required: [id, clientReference, status, amounts, createdAt, updatedAt]
+      required: [id, clientReference, status, channel, amounts, createdAt, updatedAt]
       properties:
         id:
           $ref: '#/components/schemas/Uuid'
         clientReference:
           type: string
-          description: Client-chosen reference; also usable as the get id.
+          description: Client business reference; also usable as the get id.
         status:
           $ref: '#/components/schemas/TransferStatus'
         statusReason:
@@ -1652,6 +2603,8 @@ components:
         channel:
           type: string
           enum: [MERCHANT, BRANCH, APP]
+        customerPartyId:
+          $ref: '#/components/schemas/Uuid'
         corridor:
           type: object
           required: [originCountry, destinationCountry, destinationCurrency]
@@ -1668,7 +2621,13 @@ components:
           type: string
           enum: [INSTANT, REGULAR]
         sender:
-          $ref: '#/components/schemas/Party'
+          $ref: '#/components/schemas/MaskedParty'
+        payer:
+          $ref: '#/components/schemas/PayerRef'
+        fundingAccount:
+          $ref: '#/components/schemas/FundingAccountRef'
+        actingStaff:
+          $ref: '#/components/schemas/StaffRef'
         recipient:
           $ref: '#/components/schemas/Recipient'
         quote:
@@ -1679,6 +2638,23 @@ components:
           $ref: '#/components/schemas/PaymentIntentRef'
         limits:
           $ref: '#/components/schemas/Limits'
+        funding:
+          $ref: '#/components/schemas/Funding'
+        partnerReference:
+          type: string
+          description: Partner reference once dispatch is accepted.
+        proofs:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransferProof'
+        timeline:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimelineEvent'
+        createdBy:
+          $ref: '#/components/schemas/ActorRef'
+        approvedBy:
+          $ref: '#/components/schemas/ActorRef'
         createdAt:
           $ref: '#/components/schemas/DateTime'
         updatedAt:
@@ -1699,7 +2675,24 @@ components:
             $ref: '#/components/schemas/Transfer'
         nextCursor:
           type: string
+          description: Last returned transfer id (exclusive cursor).
     ApproveTransferRequest:
+      type: object
+      description: |
+        Exactly one credential, channel-specific: `pin` for merchant and
+        branch-supervisor sessions, `consentToken` for the app backend.
+      oneOf:
+        - $ref: '#/components/schemas/ApproveByPin'
+        - $ref: '#/components/schemas/ApproveByConsentToken'
+    ApproveByPin:
+      type: object
+      required: [pin]
+      properties:
+        pin:
+          type: string
+          pattern: '^\d{6}$'
+          description: Six-digit PIN of the merchant owner or branch supervisor.
+    ApproveByConsentToken:
       type: object
       required: [consentToken]
       properties:
@@ -1711,9 +2704,114 @@ components:
       properties:
         reason:
           type: string
+    CustomerConsentStart:
+      type: object
+      properties:
+        method:
+          type: string
+          enum: [OTP, SIGNATURE]
+          description: Default OTP.
+    CustomerConsentStartResult:
+      type: object
+      required: [challengeId, method, expiresAt]
+      properties:
+        challengeId:
+          $ref: '#/components/schemas/Uuid'
+        method:
+          type: string
+          enum: [OTP, SIGNATURE]
+        expiresAt:
+          $ref: '#/components/schemas/DateTime'
+        signatureReference:
+          type: string
+          description: When method is SIGNATURE, the reference to capture against.
+    CustomerConsentVerify:
+      type: object
+      description: Exactly one credential.
+      oneOf:
+        - $ref: '#/components/schemas/CustomerConsentOtp'
+        - $ref: '#/components/schemas/CustomerConsentSignature'
+    CustomerConsentOtp:
+      type: object
+      required: [otp]
+      properties:
+        otp:
+          type: string
+          pattern: '^\d{6}$'
+    CustomerConsentSignature:
+      type: object
+      required: [signatureReference]
+      properties:
+        signatureReference:
+          type: string
+    CustomerConsentVerifyResult:
+      type: object
+      required: [verifiedAt, transferId]
+      properties:
+        consentId:
+          $ref: '#/components/schemas/Uuid'
+        transferId:
+          $ref: '#/components/schemas/Uuid'
+        verifiedAt:
+          $ref: '#/components/schemas/DateTime'
     PaymentIntentStatus:
       type: string
-      enum: [PENDING, PAID, EXPIRED, REFUNDED]
+      description: Values in responses are extensible.
+      enum: [PENDING, PAID, PARTIALLY_PAID, OVERPAID, EXPIRED, REFUNDED]
+    PaymentReceipt:
+      type: object
+      required: [id, amount, receivedAt, status]
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        amount:
+          $ref: '#/components/schemas/MoneyAmount'
+        receivedAt:
+          $ref: '#/components/schemas/DateTime'
+        status:
+          type: string
+          enum: [MATCHED, EXCESS, DUPLICATE, LATE]
+        reference:
+          type: string
+    PaymentException:
+      type: object
+      required: [type, occurredAt]
+      properties:
+        type:
+          type: string
+          enum: [LATE_PAYMENT, DUPLICATE_PAYMENT, EXCESS_PAYMENT, UNMATCHED_PAYMENT]
+        description:
+          type: string
+        occurredAt:
+          $ref: '#/components/schemas/DateTime'
+        relatedReceiptId:
+          $ref: '#/components/schemas/Uuid'
+    RepaymentDestination:
+      type: object
+      required: [verified]
+      properties:
+        verified:
+          type: boolean
+        accountNumberMasked:
+          type: string
+        bankCode:
+          type: string
+        bankName:
+          type: string
+        bankTransferReference:
+          type: string
+    PaymentLiability:
+      type: object
+      required: [owed, repaid, remaining]
+      properties:
+        owed:
+          $ref: '#/components/schemas/MoneyAmount'
+        repaid:
+          $ref: '#/components/schemas/MoneyAmount'
+        remaining:
+          $ref: '#/components/schemas/MoneyAmount'
+        repaymentDestination:
+          $ref: '#/components/schemas/RepaymentDestination'
     PaymentIntent:
       type: object
       required: [id, transferId, vaNumber, bankCode, bankName, amount, status, expiresAt, createdAt]
@@ -1740,6 +2838,16 @@ components:
           $ref: '#/components/schemas/DateTime'
         createdAt:
           $ref: '#/components/schemas/DateTime'
+        receipts:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentReceipt'
+        exceptions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentException'
+        liability:
+          $ref: '#/components/schemas/PaymentLiability'
     PaymentIntentCreate:
       type: object
       required: [transferId]
@@ -1748,6 +2856,7 @@ components:
           $ref: '#/components/schemas/Uuid'
     EventType:
       type: string
+      description: Values in responses are extensible.
       enum:
         - transfer.created
         - transfer.approved
@@ -1755,9 +2864,81 @@ components:
         - transfer.status_changed
         - payment_intent.paid
         - payment_intent.expired
+    TransferCreatedData:
+      type: object
+      required: [status, clientReference]
+      additionalProperties: false
+      properties:
+        status:
+          $ref: '#/components/schemas/TransferStatus'
+        clientReference:
+          type: string
+    TransferApprovedData:
+      type: object
+      required: [status, funding]
+      additionalProperties: false
+      properties:
+        status:
+          $ref: '#/components/schemas/TransferStatus'
+        funding:
+          $ref: '#/components/schemas/Funding'
+    TransferCancelledData:
+      type: object
+      required: [status, statusReason]
+      additionalProperties: false
+      properties:
+        status:
+          $ref: '#/components/schemas/TransferStatus'
+        statusReason:
+          type: string
+    TransferStatusChangedData:
+      type: object
+      required: [from, to]
+      additionalProperties: false
+      properties:
+        from:
+          $ref: '#/components/schemas/TransferStatus'
+        to:
+          $ref: '#/components/schemas/TransferStatus'
+        statusReason:
+          type: string
+    PaymentIntentPaidData:
+      type: object
+      required: [paymentIntentId, amount, paidAt]
+      additionalProperties: false
+      properties:
+        paymentIntentId:
+          $ref: '#/components/schemas/Uuid'
+        amount:
+          $ref: '#/components/schemas/MoneyAmount'
+        paidAt:
+          $ref: '#/components/schemas/DateTime'
+    PaymentIntentExpiredData:
+      type: object
+      required: [paymentIntentId, expiresAt]
+      additionalProperties: false
+      properties:
+        paymentIntentId:
+          $ref: '#/components/schemas/Uuid'
+        expiresAt:
+          $ref: '#/components/schemas/DateTime'
     Event:
       type: object
       required: [id, sequence, type, occurredAt, version]
+      description: |
+        `data` shape depends on `type`:
+
+        | type | data schema | resource ids |
+        |---|---|---|
+        | `transfer.created` | `TransferCreatedData` | `transferId` |
+        | `transfer.approved` | `TransferApprovedData` | `transferId` |
+        | `transfer.cancelled` | `TransferCancelledData` | `transferId` |
+        | `transfer.status_changed` | `TransferStatusChangedData` | `transferId` |
+        | `payment_intent.paid` | `PaymentIntentPaidData` | `transferId`, `paymentIntentId` |
+        | `payment_intent.expired` | `PaymentIntentExpiredData` | `transferId`, `paymentIntentId` |
+
+        The payload is a projection for routing; the full current state is
+        read from the resource endpoints.
       properties:
         id:
           $ref: '#/components/schemas/Uuid'
@@ -1777,8 +2958,13 @@ components:
         paymentIntentId:
           $ref: '#/components/schemas/Uuid'
         data:
-          type: object
-          additionalProperties: true
+          oneOf:
+            - $ref: '#/components/schemas/TransferCreatedData'
+            - $ref: '#/components/schemas/TransferApprovedData'
+            - $ref: '#/components/schemas/TransferCancelledData'
+            - $ref: '#/components/schemas/TransferStatusChangedData'
+            - $ref: '#/components/schemas/PaymentIntentPaidData'
+            - $ref: '#/components/schemas/PaymentIntentExpiredData'
     EventPage:
       type: object
       required: [events]
@@ -1789,11 +2975,15 @@ components:
             $ref: '#/components/schemas/Event'
         nextCursor:
           type: string
-          description: Pass as `after` for the next page; absent at the end.
+          description: Sequence of the last event; pass unchanged as `after`.
     TransferUpdatedWebhook:
       type: object
-      required: [transferId, status, sequence, version, occurredAt]
+      required: [id, transferId, status, sequence, version, occurredAt]
+      description: Deduplicated by `id`.
       properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+          description: Event id; the webhook deduplication key.
         transferId:
           $ref: '#/components/schemas/Uuid'
         status:
@@ -1813,20 +3003,43 @@ components:
     BranchCustomer:
       type: object
       required: [id, branchId, maskedIdentity, maskedPhone, kycLevel, status, createdAt]
+      description: |
+        B1 read model. `kycDecision` carries the supervisor decision state;
+        `checks` carries the per-check results with thresholds.
       properties:
         id:
           $ref: '#/components/schemas/Uuid'
         branchId:
           $ref: '#/components/schemas/Uuid'
+        name:
+          type: string
         maskedIdentity:
           type: string
         maskedPhone:
           type: string
         kycLevel:
           $ref: '#/components/schemas/KYCLevel'
+        kycExpiresAt:
+          $ref: '#/components/schemas/DateTime'
         status:
           type: string
           enum: [PENDING_KYC, ACTIVE, BLOCKED]
+        kycDecision:
+          type: object
+          properties:
+            state:
+              type: string
+              enum: [PENDING, APPROVED, REJECTED]
+            decidedBy:
+              $ref: '#/components/schemas/ActorRef'
+            decidedAt:
+              $ref: '#/components/schemas/DateTime'
+        checks:
+          type: array
+          items:
+            $ref: '#/components/schemas/KycCheck'
+        otpChallengeId:
+          $ref: '#/components/schemas/Uuid'
         createdAt:
           $ref: '#/components/schemas/DateTime'
     BranchCustomerList:
@@ -1839,7 +3052,12 @@ components:
             $ref: '#/components/schemas/BranchCustomer'
     BranchCustomerRegister:
       type: object
-      required: [name, identityType, identityNumber, phone, nationality]
+      required: [name, identityType, identityNumber, phone, nationality, dateOfBirth, kycDocuments]
+      description: |
+        Registration requires dateOfBirth and at least ID and face
+        documents. `otp` is present only in the verify stage; its
+        `kycDocuments` entry of type `OTP` references the `otpChallengeId`
+        from the start response.
       properties:
         name:
           type: string
@@ -1857,21 +3075,25 @@ components:
           type: string
         kycDocuments:
           type: array
+          minItems: 1
           items:
-            type: object
-            required: [type, reference]
-            properties:
-              type:
-                type: string
-                enum: [ID_CARD_PHOTO, FACE_PHOTO, OTP]
-              reference:
-                type: string
+            $ref: '#/components/schemas/KycDocument'
         otp:
           type: string
-          description: OTP sent to the customer's phone.
+          pattern: '^\d{6}$'
+          description: Six-digit OTP; present only in the verify stage.
+    KycDecision:
+      type: object
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [APPROVE, REJECT]
+        reason:
+          type: string
     CashReceipt:
       type: object
-      required: [id, receiptNumber, branchId, customerId, amount, receivedAt, staffId]
+      required: [id, receiptNumber, branchId, customerId, transferId, amount, receivedAt, staffId]
       properties:
         id:
           $ref: '#/components/schemas/Uuid'
@@ -1891,18 +3113,36 @@ components:
           $ref: '#/components/schemas/Uuid'
     CashReceiptCreate:
       type: object
-      required: [customerId, amount]
+      required: [customerId, transferId, amount]
       properties:
         customerId:
           $ref: '#/components/schemas/Uuid'
         transferId:
           $ref: '#/components/schemas/Uuid'
+          description: The transfer this cash funds; its total must equal amount.total.
         amount:
           $ref: '#/components/schemas/MoneyAmount'
-        customerConfirmation:
+    RefundReason:
+      type: string
+      enum: [PARTNER_FAILED, EXPIRED_AFTER_PAYMENT, CANCELLED_AFTER_PAYMENT, OVERPAYMENT, OTHER]
+    RefundProof:
+      type: object
+      required: [type, reference]
+      properties:
+        type:
           type: string
-          description: SMS/OTP confirmation code from the customer.
-    RefundsOwed:
+          enum: [CASH_HANDOVER, BANK_TRANSFER]
+        reference:
+          type: string
+        bankCode:
+          type: string
+        bankName:
+          type: string
+        accountNumberMasked:
+          type: string
+        capturedAt:
+          $ref: '#/components/schemas/DateTime'
+    RefundOwed:
       type: object
       required: [id, transferId, customerId, amount, owedSince, status]
       properties:
@@ -1914,60 +3154,143 @@ components:
           $ref: '#/components/schemas/Uuid'
         maskedCustomer:
           type: string
+        reason:
+          $ref: '#/components/schemas/RefundReason'
         amount:
           $ref: '#/components/schemas/MoneyAmount'
         owedSince:
           $ref: '#/components/schemas/DateTime'
+        dueAt:
+          $ref: '#/components/schemas/DateTime'
         status:
           type: string
-          enum: [OPEN, PENDING_PROOF, SETTLED]
-        proofRequired:
-          type: boolean
+          enum: [PROPOSED, APPROVED, REJECTED, SETTLED]
+        proposedBy:
+          $ref: '#/components/schemas/ActorRef'
+        approvedBy:
+          $ref: '#/components/schemas/ActorRef'
+        proof:
+          $ref: '#/components/schemas/RefundProof'
+        proposedAt:
+          $ref: '#/components/schemas/DateTime'
+        approvedAt:
+          $ref: '#/components/schemas/DateTime'
+        settledAt:
+          $ref: '#/components/schemas/DateTime'
+    RefundPropose:
+      type: object
+      required: [transferId, amount, reason, method]
+      properties:
+        transferId:
+          $ref: '#/components/schemas/Uuid'
+        amount:
+          $ref: '#/components/schemas/MoneyAmount'
+        reason:
+          $ref: '#/components/schemas/RefundReason'
+        method:
+          type: string
+          enum: [CASH_HANDOVER, BANK_TRANSFER]
+    RefundApprove:
+      type: object
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [APPROVE, REJECT]
+        reason:
+          type: string
+    RefundSettle:
+      type: object
+      required: [proof]
+      properties:
+        proof:
+          $ref: '#/components/schemas/RefundProof'
+    RefundReasonTotal:
+      type: object
+      required: [reason, total]
+      properties:
+        reason:
+          $ref: '#/components/schemas/RefundReason'
+        total:
+          $ref: '#/components/schemas/MoneyAmount'
     RefundsOwedList:
       type: object
-      required: [items]
+      required: [items, totalOwed, cashInDrawer]
       properties:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/RefundsOwed'
+            $ref: '#/components/schemas/RefundOwed'
         nextCursor:
           type: string
+        totalOwed:
+          $ref: '#/components/schemas/MoneyAmount'
+          description: Total still owed to customers (unsettled).
+        cashInDrawer:
+          $ref: '#/components/schemas/MoneyAmount'
+          description: Cash currently in the branch drawer.
         floatBalance:
           $ref: '#/components/schemas/MoneyAmount'
           description: Branch float before subtracting owed refunds.
         availableFloat:
           $ref: '#/components/schemas/MoneyAmount'
           description: Float minus unsettled refund obligations.
+        reasonTotals:
+          type: array
+          items:
+            $ref: '#/components/schemas/RefundReasonTotal'
     TillClose:
       type: object
-      required: [branchId, date, countedCash, receiptsTotal, bankDeposit]
+      required: [branchId, businessDate, countedCash, openingCash, receiptsTotal, bankDeposit, cashRefunds]
       properties:
         branchId:
           $ref: '#/components/schemas/Uuid'
-        date:
+        businessDate:
           type: string
           format: date
+          description: Business date being closed.
         countedCash:
+          $ref: '#/components/schemas/MoneyAmount'
+        openingCash:
           $ref: '#/components/schemas/MoneyAmount'
         receiptsTotal:
           $ref: '#/components/schemas/MoneyAmount'
         bankDeposit:
           $ref: '#/components/schemas/MoneyAmount'
+        cashRefunds:
+          $ref: '#/components/schemas/MoneyAmount'
     TillCloseResult:
       type: object
-      required: [tillCloseId, branchId, date, balanced, discrepancy]
+      required: [tillCloseId, branchId, businessDate, balanced, discrepancy, components]
+      description: |
+        `discrepancy` is SIGNED (`countedCash − expected`), where
+        `expected = openingCash + receiptsTotal − bankDeposit −
+        cashRefunds`. Negative is a shortage, positive a surplus.
       properties:
         tillCloseId:
           $ref: '#/components/schemas/Uuid'
         branchId:
           $ref: '#/components/schemas/Uuid'
-        date:
+        businessDate:
           type: string
           format: date
         balanced:
           type: boolean
         discrepancy:
-          $ref: '#/components/schemas/MoneyAmount'
+          $ref: '#/components/schemas/SignedMoneyAmount'
+        components:
+          type: object
+          required: [openingCash, receiptsTotal, bankDeposit, cashRefunds, expectedCash]
+          properties:
+            openingCash:
+              $ref: '#/components/schemas/MoneyAmount'
+            receiptsTotal:
+              $ref: '#/components/schemas/MoneyAmount'
+            bankDeposit:
+              $ref: '#/components/schemas/MoneyAmount'
+            cashRefunds:
+              $ref: '#/components/schemas/MoneyAmount'
+            expectedCash:
+              $ref: '#/components/schemas/MoneyAmount'
         closedAt:
           $ref: '#/components/schemas/DateTime'

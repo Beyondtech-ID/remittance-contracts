@@ -1,0 +1,6 @@
+{
+  "summary": "Approve a transfer with a PIN (merchant / branch supervisor)",
+  "value": {
+    "pin": "123456"
+  }
+}

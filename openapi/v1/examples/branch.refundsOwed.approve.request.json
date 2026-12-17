@@ -1,0 +1,7 @@
+{
+  "summary": "Supervisor approval of a refund",
+  "value": {
+    "decision": "APPROVE",
+    "reason": "Dana harus dikembalikan ke nasabah"
+  }
+}
