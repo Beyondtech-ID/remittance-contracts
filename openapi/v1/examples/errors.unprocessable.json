@@ -1,0 +1,9 @@
+{
+  "summary": "LIMIT_EXCEEDED error",
+  "value": {
+    "code": "LIMIT_EXCEEDED",
+    "message": "Melebihi sisa batas kirim bulanan",
+    "retryable": false,
+    "requestId": "00000000-0000-4000-8000-000000000099"
+  }
+}

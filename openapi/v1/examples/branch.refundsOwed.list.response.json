@@ -1,0 +1,28 @@
+{
+  "summary": "Refunds owed",
+  "value": {
+    "items": [
+      {
+        "id": "00000000-0000-4000-8000-000000000012",
+        "transferId": "00000000-0000-4000-8000-000000000004",
+        "customerId": "00000000-0000-4000-8000-000000000008",
+        "maskedCustomer": "Siti A***",
+        "amount": {
+          "currency": "IDR",
+          "amount": "500000"
+        },
+        "owedSince": "2026-12-17T11:15:00+07:00",
+        "status": "OPEN",
+        "proofRequired": true
+      }
+    ],
+    "floatBalance": {
+      "currency": "IDR",
+      "amount": "10000000"
+    },
+    "availableFloat": {
+      "currency": "IDR",
+      "amount": "9500000"
+    }
+  }
+}

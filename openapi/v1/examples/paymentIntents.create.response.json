@@ -1,0 +1,17 @@
+{
+  "summary": "Payment intent created",
+  "value": {
+    "id": "00000000-0000-4000-8000-000000000005",
+    "transferId": "00000000-0000-4000-8000-000000000004",
+    "vaNumber": "8801234567890123",
+    "bankCode": "PERMATA",
+    "bankName": "PermataBank",
+    "amount": {
+      "currency": "IDR",
+      "amount": "2575000"
+    },
+    "status": "PENDING",
+    "expiresAt": "2026-12-17T23:00:00+07:00",
+    "createdAt": "2026-12-17T10:00:00+07:00"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "summary": "Event page",
+  "value": {
+    "events": [
+      {
+        "id": "00000000-0000-4000-8000-000000000009",
+        "sequence": "42",
+        "type": "transfer.created",
+        "occurredAt": "2026-12-17T10:00:00+07:00",
+        "version": 1,
+        "transferId": "00000000-0000-4000-8000-000000000004",
+        "data": {
+          "status": "MENUNGGU_BAYAR"
+        }
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000010",
+        "sequence": "43",
+        "type": "payment_intent.paid",
+        "occurredAt": "2026-12-17T11:15:00+07:00",
+        "version": 1,
+        "transferId": "00000000-0000-4000-8000-000000000004",
+        "paymentIntentId": "00000000-0000-4000-8000-000000000005"
+      }
+    ],
+    "nextCursor": "44"
+  }
+}

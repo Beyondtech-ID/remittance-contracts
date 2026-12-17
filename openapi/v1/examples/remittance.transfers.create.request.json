@@ -1,0 +1,38 @@
+{
+  "summary": "Create a transfer",
+  "value": {
+    "quoteId": "00000000-0000-4000-8000-000000000003",
+    "recipientId": "00000000-0000-4000-8000-000000000002",
+    "purposeCode": "FAMILY_SUPPORT",
+    "fundSource": "SALARY",
+    "description": "Kirim untuk keluarga",
+    "amounts": {
+      "principal": {
+        "currency": "IDR",
+        "amount": "2500000"
+      },
+      "fee": {
+        "transferFee": {
+          "currency": "IDR",
+          "amount": "50000"
+        },
+        "adminFee": {
+          "currency": "IDR",
+          "amount": "25000"
+        },
+        "total": {
+          "currency": "IDR",
+          "amount": "75000"
+        }
+      },
+      "total": {
+        "currency": "IDR",
+        "amount": "2575000"
+      },
+      "destination": {
+        "currency": "MYR",
+        "amount": "698.75"
+      }
+    }
+  }
+}

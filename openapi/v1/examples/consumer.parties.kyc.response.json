@@ -1,0 +1,11 @@
+{
+  "summary": "KYC submission accepted",
+  "value": {
+    "partyId": "00000000-0000-4000-8000-000000000001",
+    "version": 2,
+    "level": "DASAR",
+    "status": "ACCEPTED",
+    "expiresAt": "2028-12-17T10:00:00+07:00",
+    "createdAt": "2026-12-17T10:00:00+07:00"
+  }
+}

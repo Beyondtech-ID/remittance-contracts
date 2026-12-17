@@ -1,0 +1,23 @@
+{
+  "summary": "Submit versioned KYC evidence",
+  "value": {
+    "provider": "VERIHUBS",
+    "reference": "VH-20261217-000123",
+    "checkedAt": "2026-12-17T10:00:00+07:00",
+    "score": {
+      "liveness": 0.98,
+      "faceCompare": 0.86
+    },
+    "level": "DASAR",
+    "documents": [
+      {
+        "type": "ID_CARD",
+        "reference": "VH-DOC-0001"
+      },
+      {
+        "type": "FACE_MATCH",
+        "reference": "VH-DOC-0002"
+      }
+    ]
+  }
+}

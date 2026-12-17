@@ -1,0 +1,9 @@
+{
+  "summary": "INVALID_REQUEST error",
+  "value": {
+    "code": "INVALID_REQUEST",
+    "message": "Request body tidak valid",
+    "retryable": false,
+    "requestId": "00000000-0000-4000-8000-000000000099"
+  }
+}

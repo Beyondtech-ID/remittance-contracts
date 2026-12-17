@@ -1,0 +1,14 @@
+{
+  "summary": "Till closed",
+  "value": {
+    "tillCloseId": "00000000-0000-4000-8000-000000000013",
+    "branchId": "00000000-0000-4000-8000-000000000006",
+    "date": "2026-12-17",
+    "balanced": true,
+    "discrepancy": {
+      "currency": "IDR",
+      "amount": "0.00"
+    },
+    "closedAt": "2026-12-17T12:40:00+07:00"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "summary": "Party created",
+  "value": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "Budi Santoso",
+    "segment": "PERSONAL",
+    "status": "AKTIF",
+    "kycLevel": "DASAR",
+    "maskedIdentity": "3201********0012",
+    "createdAt": "2026-12-17T10:00:00+07:00",
+    "updatedAt": "2026-12-17T10:30:00+07:00",
+    "version": 1
+  }
+}

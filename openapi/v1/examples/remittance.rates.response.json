@@ -1,0 +1,13 @@
+{
+  "summary": "Indicative rate",
+  "value": {
+    "originCountry": "ID",
+    "destinationCountry": "MY",
+    "destinationCurrency": "MYR",
+    "service": "BankAccount",
+    "fxRate": "3560.25",
+    "estimated": true,
+    "validFrom": "2026-12-17T10:00:00+07:00",
+    "validUntil": "2026-12-17T10:30:00+07:00"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "summary": "RATE_LIMITED error",
+  "value": {
+    "code": "RATE_LIMITED",
+    "message": "Terlalu banyak permintaan",
+    "retryable": true,
+    "requestId": "00000000-0000-4000-8000-000000000099"
+  }
+}

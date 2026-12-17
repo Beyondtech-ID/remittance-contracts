@@ -1,0 +1,12 @@
+{
+  "summary": "Customer registered",
+  "value": {
+    "id": "00000000-0000-4000-8000-000000000008",
+    "branchId": "00000000-0000-4000-8000-000000000006",
+    "maskedIdentity": "3201********0023",
+    "maskedPhone": "0812***5432",
+    "kycLevel": "TERDAFTAR",
+    "status": "PENDING_KYC",
+    "createdAt": "2026-12-17T10:00:00+07:00"
+  }
+}

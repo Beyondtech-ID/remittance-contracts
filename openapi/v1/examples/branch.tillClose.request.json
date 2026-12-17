@@ -1,0 +1,19 @@
+{
+  "summary": "Close the till",
+  "value": {
+    "branchId": "00000000-0000-4000-8000-000000000006",
+    "date": "2026-12-17",
+    "countedCash": {
+      "currency": "IDR",
+      "amount": "1250000"
+    },
+    "receiptsTotal": {
+      "currency": "IDR",
+      "amount": "2575000"
+    },
+    "bankDeposit": {
+      "currency": "IDR",
+      "amount": "1325000"
+    }
+  }
+}

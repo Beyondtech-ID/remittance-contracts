@@ -1,0 +1,41 @@
+{
+  "summary": "Quote locked",
+  "value": {
+    "quoteId": "00000000-0000-4000-8000-000000000003",
+    "originCountry": "ID",
+    "destinationCountry": "MY",
+    "destinationCurrency": "MYR",
+    "service": "BankAccount",
+    "routingChannel": "INSTANT",
+    "fxRate": "3560.25",
+    "source": {
+      "currency": "IDR",
+      "amount": "2500000"
+    },
+    "destination": {
+      "currency": "MYR",
+      "amount": "698.75"
+    },
+    "fee": {
+      "transferFee": {
+        "currency": "IDR",
+        "amount": "50000"
+      },
+      "adminFee": {
+        "currency": "IDR",
+        "amount": "25000"
+      },
+      "total": {
+        "currency": "IDR",
+        "amount": "75000"
+      }
+    },
+    "total": {
+      "currency": "IDR",
+      "amount": "2575000"
+    },
+    "approveBy": "2026-12-17T10:30:00+07:00",
+    "sendBy": "2026-12-17T23:00:00+07:00",
+    "createdAt": "2026-12-17T10:00:00+07:00"
+  }
+}
