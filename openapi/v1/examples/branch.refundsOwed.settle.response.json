@@ -1,0 +1,36 @@
+{
+  "summary": "Refund settled",
+  "value": {
+    "id": "00000000-0000-4000-8000-000000000012",
+    "transferId": "00000000-0000-4000-8000-000000000004",
+    "customerId": "00000000-0000-4000-8000-000000000008",
+    "maskedCustomer": "Siti A***",
+    "reason": "PARTNER_FAILED",
+    "amount": {
+      "currency": "IDR",
+      "amount": "500000.00"
+    },
+    "owedSince": "2026-12-17T11:15:00+07:00",
+    "dueAt": "2026-12-18T11:15:00+07:00",
+    "status": "SETTLED",
+    "proposedBy": {
+      "actorId": "00000000-0000-4000-8000-000000000007",
+      "displayName": "Andi Prasetyo"
+    },
+    "proposedAt": "2026-12-17T11:20:00+07:00",
+    "approvedBy": {
+      "actorId": "00000000-0000-4000-8000-000000000021",
+      "displayName": "Dewi Lestari"
+    },
+    "approvedAt": "2026-12-17T11:40:00+07:00",
+    "proof": {
+      "type": "BANK_TRANSFER",
+      "reference": "TRX-20261217-0009",
+      "bankCode": "CIMBMYKL",
+      "bankName": "CIMB Bank",
+      "accountNumberMasked": "0987****4321",
+      "capturedAt": "2026-12-17T12:30:00+07:00"
+    },
+    "settledAt": "2026-12-17T12:30:00+07:00"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "summary": "Close the till",
+  "value": {
+    "branchId": "00000000-0000-4000-8000-000000000006",
+    "businessDate": "2026-12-17",
+    "countedCash": {
+      "currency": "IDR",
+      "amount": "1150000.00"
+    },
+    "openingCash": {
+      "currency": "IDR",
+      "amount": "500000.00"
+    },
+    "receiptsTotal": {
+      "currency": "IDR",
+      "amount": "2500000.00"
+    },
+    "bankDeposit": {
+      "currency": "IDR",
+      "amount": "1300000.00"
+    },
+    "cashRefunds": {
+      "currency": "IDR",
+      "amount": "500000.00"
+    }
+  }
+}

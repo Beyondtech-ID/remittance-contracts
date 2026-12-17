@@ -1,0 +1,155 @@
+{
+  "summary": "Transfer created (app: awaiting payment)",
+  "value": {
+    "id": "00000000-0000-4000-8000-000000000004",
+    "clientReference": "REF-20261217-0001",
+    "status": "MENUNGGU_BAYAR",
+    "channel": "APP",
+    "corridor": {
+      "originCountry": "ID",
+      "destinationCountry": "MY",
+      "destinationCurrency": "MYR"
+    },
+    "service": "BankAccount",
+    "routingChannel": "INSTANT",
+    "sender": {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "name": "Budi Santoso",
+      "maskedIdentity": "3201********0012",
+      "kycLevel": "PENUH"
+    },
+    "payer": {
+      "partyId": "00000000-0000-4000-8000-000000000001",
+      "displayName": "Budi Santoso",
+      "kind": "CUSTOMER"
+    },
+    "fundingAccount": {
+      "accountId": "00000000-0000-4000-8000-000000000016",
+      "kind": "CUSTOMER_BALANCE"
+    },
+    "recipient": {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "lineageId": "00000000-0000-4000-8000-000000000002",
+      "version": 1,
+      "fullName": "Tan Mei Ling",
+      "maskedIdentity": "A123***67",
+      "destinationCountry": "MY",
+      "destinationCurrency": "MYR",
+      "service": "BankAccount",
+      "relationship": "FAMILY",
+      "creditParty": {
+        "accountNumber": "1234567890",
+        "bankCode": "CIMBMYKL",
+        "bankName": "CIMB Bank",
+        "accountHolderName": "Tan Mei Ling"
+      },
+      "status": "ACTIVE",
+      "createdAt": "2026-12-17T09:00:00+07:00",
+      "updatedAt": "2026-12-17T09:00:00+07:00"
+    },
+    "quote": {
+      "quoteId": "00000000-0000-4000-8000-000000000003",
+      "originCountry": "ID",
+      "destinationCountry": "MY",
+      "destinationCurrency": "MYR",
+      "service": "BankAccount",
+      "routingChannel": "INSTANT",
+      "fxRate": "3500.00",
+      "arrivalEstimate": "Sampai 15 menit",
+      "source": {
+        "currency": "IDR",
+        "amount": "2450000.00"
+      },
+      "destination": {
+        "currency": "MYR",
+        "amount": "700.00"
+      },
+      "fee": {
+        "transferFee": {
+          "currency": "IDR",
+          "amount": "40000.00"
+        },
+        "adminFee": {
+          "currency": "IDR",
+          "amount": "10000.00"
+        },
+        "total": {
+          "currency": "IDR",
+          "amount": "50000.00"
+        }
+      },
+      "total": {
+        "currency": "IDR",
+        "amount": "2500000.00"
+      },
+      "approveBy": "2026-12-17T12:00:00+07:00",
+      "sendBy": "2026-12-17T23:00:00+07:00",
+      "createdAt": "2026-12-17T10:00:00+07:00"
+    },
+    "amounts": {
+      "principal": {
+        "currency": "IDR",
+        "amount": "2450000.00"
+      },
+      "fee": {
+        "transferFee": {
+          "currency": "IDR",
+          "amount": "40000.00"
+        },
+        "adminFee": {
+          "currency": "IDR",
+          "amount": "10000.00"
+        },
+        "total": {
+          "currency": "IDR",
+          "amount": "50000.00"
+        }
+      },
+      "total": {
+        "currency": "IDR",
+        "amount": "2500000.00"
+      },
+      "destination": {
+        "currency": "MYR",
+        "amount": "700.00"
+      }
+    },
+    "limits": {
+      "currency": "IDR",
+      "perTransaction": "25000000",
+      "perDay": "50000000",
+      "perMonth": "100000000",
+      "remainingDay": "47500000",
+      "remainingMonth": "97500000",
+      "firstRecipientCap": "10000000"
+    },
+    "paymentIntent": {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "vaNumber": "8801234567890123",
+      "bankCode": "PERMATA",
+      "bankName": "PermataBank",
+      "amount": {
+        "currency": "IDR",
+        "amount": "2500000.00"
+      },
+      "status": "PENDING",
+      "expiresAt": "2026-12-17T23:00:00+07:00"
+    },
+    "timeline": [
+      {
+        "type": "CREATED",
+        "at": "2026-12-17T10:00:00+07:00",
+        "actor": {
+          "actorId": "00000000-0000-4000-8000-000000000017",
+          "displayName": "Budi Santoso"
+        }
+      }
+    ],
+    "createdBy": {
+      "actorId": "00000000-0000-4000-8000-000000000017",
+      "displayName": "Budi Santoso"
+    },
+    "createdAt": "2026-12-17T10:00:00+07:00",
+    "updatedAt": "2026-12-17T10:00:00+07:00"
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "summary": "Payment intent paid (receipts and liability)",
+  "value": {
+    "id": "00000000-0000-4000-8000-000000000005",
+    "transferId": "00000000-0000-4000-8000-000000000004",
+    "vaNumber": "8801234567890123",
+    "bankCode": "PERMATA",
+    "bankName": "PermataBank",
+    "amount": {
+      "currency": "IDR",
+      "amount": "2500000.00"
+    },
+    "status": "PAID",
+    "expiresAt": "2026-12-17T23:00:00+07:00",
+    "paidAt": "2026-12-17T11:15:00+07:00",
+    "createdAt": "2026-12-17T10:00:00+07:00",
+    "receipts": [
+      {
+        "id": "00000000-0000-4000-8000-000000000020",
+        "amount": {
+          "currency": "IDR",
+          "amount": "2500000.00"
+        },
+        "receivedAt": "2026-12-17T11:15:00+07:00",
+        "status": "MATCHED",
+        "reference": "RCT-20261217-0001"
+      }
+    ],
+    "exceptions": [],
+    "liability": {
+      "owed": {
+        "currency": "IDR",
+        "amount": "0.00"
+      },
+      "repaid": {
+        "currency": "IDR",
+        "amount": "0.00"
+      },
+      "remaining": {
+        "currency": "IDR",
+        "amount": "0.00"
+      }
+    }
+  }
+}

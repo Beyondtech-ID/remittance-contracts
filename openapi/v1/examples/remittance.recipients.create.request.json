@@ -1,0 +1,19 @@
+{
+  "summary": "Add a recipient",
+  "value": {
+    "fullName": "Tan Mei Ling",
+    "identityType": "PASSPORT",
+    "identityNumber": "A1234567",
+    "destinationCountry": "MY",
+    "destinationCurrency": "MYR",
+    "service": "BankAccount",
+    "relationship": "FAMILY",
+    "purposeCode": "FAMILY_SUPPORT",
+    "creditParty": {
+      "accountNumber": "1234567890",
+      "bankCode": "CIMBMYKL",
+      "bankName": "CIMB Bank",
+      "accountHolderName": "Tan Mei Ling"
+    }
+  }
+}

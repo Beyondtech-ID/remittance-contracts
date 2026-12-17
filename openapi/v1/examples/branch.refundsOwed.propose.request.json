@@ -1,0 +1,12 @@
+{
+  "summary": "Propose a refund owed to a customer",
+  "value": {
+    "transferId": "00000000-0000-4000-8000-000000000004",
+    "amount": {
+      "currency": "IDR",
+      "amount": "500000.00"
+    },
+    "reason": "PARTNER_FAILED",
+    "method": "BANK_TRANSFER"
+  }
+}

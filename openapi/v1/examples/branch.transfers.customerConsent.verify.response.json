@@ -1,0 +1,8 @@
+{
+  "summary": "Customer consent verified",
+  "value": {
+    "consentId": "00000000-0000-4000-8000-000000000023",
+    "transferId": "00000000-0000-4000-8000-000000000004",
+    "verifiedAt": "2026-12-17T10:02:00+07:00"
+  }
+}

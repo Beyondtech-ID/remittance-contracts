@@ -1,0 +1,23 @@
+{
+  "summary": "Indicative rate",
+  "value": {
+    "originCountry": "ID",
+    "destinationCountry": "MY",
+    "destinationCurrency": "MYR",
+    "service": "BankAccount",
+    "routingChannel": "INSTANT",
+    "fxRate": "3500.00",
+    "estimated": true,
+    "arrivalEstimate": "Sampai 15 menit",
+    "minAmount": {
+      "currency": "IDR",
+      "amount": "500000.00"
+    },
+    "maxAmount": {
+      "currency": "IDR",
+      "amount": "25000000.00"
+    },
+    "validFrom": "2026-12-17T10:00:00+07:00",
+    "validUntil": "2026-12-17T10:30:00+07:00"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "summary": "Cancel a transfer",
+  "value": {
+    "reason": "Salah isi data penerima"
+  }
+}

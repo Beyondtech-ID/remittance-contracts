@@ -1,0 +1,9 @@
+{
+  "summary": "INTERNAL_ERROR error",
+  "value": {
+    "code": "INTERNAL_ERROR",
+    "message": "Kesalahan internal",
+    "retryable": false,
+    "requestId": "00000000-0000-4000-8000-000000000099"
+  }
+}

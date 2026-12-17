@@ -1,0 +1,16 @@
+{
+  "summary": "Masked customer matches",
+  "value": {
+    "items": [
+      {
+        "id": "00000000-0000-4000-8000-000000000008",
+        "branchId": "00000000-0000-4000-8000-000000000006",
+        "maskedIdentity": "3201********0012",
+        "maskedPhone": "0812***7890",
+        "kycLevel": "PENUH",
+        "status": "ACTIVE",
+        "createdAt": "2026-12-17T10:00:00+07:00"
+      }
+    ]
+  }
+}

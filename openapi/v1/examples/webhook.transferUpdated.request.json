@@ -1,0 +1,13 @@
+{
+  "summary": "Signed transfer status update",
+  "value": {
+    "id": "00000000-0000-4000-8000-000000000024",
+    "transferId": "00000000-0000-4000-8000-000000000004",
+    "status": "TERKIRIM",
+    "sequence": "45",
+    "version": 2,
+    "occurredAt": "2026-12-17T12:40:00+07:00",
+    "reason": "Delivered",
+    "paymentRef": "TP-20261217-0001"
+  }
+}

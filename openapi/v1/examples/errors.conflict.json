@@ -1,0 +1,9 @@
+{
+  "summary": "IDEMPOTENCY_KEY_REUSED error",
+  "value": {
+    "code": "IDEMPOTENCY_KEY_REUSED",
+    "message": "Kunci idempotensi sama dengan isi berbeda",
+    "retryable": false,
+    "requestId": "00000000-0000-4000-8000-000000000099"
+  }
+}

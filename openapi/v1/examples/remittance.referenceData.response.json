@@ -1,0 +1,23 @@
+{
+  "summary": "Purpose reference data",
+  "value": {
+    "type": "purpose",
+    "items": [
+      {
+        "code": "FAMILY_SUPPORT",
+        "label": "Dukungan keluarga",
+        "active": true
+      },
+      {
+        "code": "EDUCATION",
+        "label": "Biaya pendidikan",
+        "active": true
+      },
+      {
+        "code": "MEDICAL",
+        "label": "Biaya kesehatan",
+        "active": true
+      }
+    ]
+  }
+}

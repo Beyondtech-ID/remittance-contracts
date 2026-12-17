@@ -1,0 +1,14 @@
+{
+  "summary": "Lock a quote (send mode)",
+  "value": {
+    "originCountry": "ID",
+    "destinationCountry": "MY",
+    "destinationCurrency": "MYR",
+    "service": "BankAccount",
+    "routingChannel": "INSTANT",
+    "sourceAmount": {
+      "currency": "IDR",
+      "amount": "2450000.00"
+    }
+  }
+}

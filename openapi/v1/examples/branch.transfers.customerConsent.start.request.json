@@ -1,0 +1,6 @@
+{
+  "summary": "Start customer consent challenge",
+  "value": {
+    "method": "OTP"
+  }
+}

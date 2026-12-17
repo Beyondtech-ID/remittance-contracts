@@ -1,0 +1,7 @@
+{
+  "summary": "Supervisor KYC decision",
+  "value": {
+    "decision": "APPROVE",
+    "reason": "Dokumen dan face match sesuai"
+  }
+}

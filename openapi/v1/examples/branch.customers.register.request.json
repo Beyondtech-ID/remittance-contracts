@@ -1,0 +1,21 @@
+{
+  "summary": "Register a branch customer (start stage)",
+  "value": {
+    "name": "Siti Aminah",
+    "identityType": "NIK",
+    "identityNumber": "3201010101850023",
+    "nationality": "ID",
+    "dateOfBirth": "1985-03-22",
+    "phone": "081298765432",
+    "kycDocuments": [
+      {
+        "type": "ID_CARD_PHOTO",
+        "reference": "DOC-20261217-0001"
+      },
+      {
+        "type": "FACE_PHOTO",
+        "reference": "DOC-20261217-0002"
+      }
+    ]
+  }
+}

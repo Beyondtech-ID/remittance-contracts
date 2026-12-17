@@ -1,0 +1,8 @@
+{
+  "summary": "Consent challenge started",
+  "value": {
+    "challengeId": "00000000-0000-4000-8000-000000000022",
+    "method": "OTP",
+    "expiresAt": "2026-12-17T10:05:00+07:00"
+  }
+}

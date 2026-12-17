@@ -1,0 +1,14 @@
+{
+  "summary": "Create a consumer party",
+  "value": {
+    "name": "Budi Santoso",
+    "identityType": "NIK",
+    "identityNumber": "3201010101900012",
+    "nationality": "ID",
+    "dateOfBirth": "1990-05-12",
+    "phone": "081234567890",
+    "occupation": "Karyawan swasta",
+    "countryOfBirth": "ID",
+    "sourceOfFunds": "SALARY"
+  }
+}

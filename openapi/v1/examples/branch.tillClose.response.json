@@ -1,0 +1,36 @@
+{
+  "summary": "Till closed (shortage)",
+  "value": {
+    "tillCloseId": "00000000-0000-4000-8000-000000000013",
+    "branchId": "00000000-0000-4000-8000-000000000006",
+    "businessDate": "2026-12-17",
+    "balanced": false,
+    "discrepancy": {
+      "currency": "IDR",
+      "amount": "-50000.00"
+    },
+    "components": {
+      "openingCash": {
+        "currency": "IDR",
+        "amount": "500000.00"
+      },
+      "receiptsTotal": {
+        "currency": "IDR",
+        "amount": "2500000.00"
+      },
+      "bankDeposit": {
+        "currency": "IDR",
+        "amount": "1300000.00"
+      },
+      "cashRefunds": {
+        "currency": "IDR",
+        "amount": "500000.00"
+      },
+      "expectedCash": {
+        "currency": "IDR",
+        "amount": "1250000.00"
+      }
+    },
+    "closedAt": "2026-12-17T12:40:00+07:00"
+  }
+}

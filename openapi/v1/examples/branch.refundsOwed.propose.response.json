@@ -1,0 +1,22 @@
+{
+  "summary": "Refund proposed",
+  "value": {
+    "id": "00000000-0000-4000-8000-000000000012",
+    "transferId": "00000000-0000-4000-8000-000000000004",
+    "customerId": "00000000-0000-4000-8000-000000000008",
+    "maskedCustomer": "Siti A***",
+    "reason": "PARTNER_FAILED",
+    "amount": {
+      "currency": "IDR",
+      "amount": "500000.00"
+    },
+    "owedSince": "2026-12-17T11:15:00+07:00",
+    "dueAt": "2026-12-18T11:15:00+07:00",
+    "status": "PROPOSED",
+    "proposedBy": {
+      "actorId": "00000000-0000-4000-8000-000000000007",
+      "displayName": "Andi Prasetyo"
+    },
+    "proposedAt": "2026-12-17T11:20:00+07:00"
+  }
+}

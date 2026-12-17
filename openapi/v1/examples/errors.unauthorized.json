@@ -1,0 +1,9 @@
+{
+  "summary": "UNAUTHENTICATED error",
+  "value": {
+    "code": "UNAUTHENTICATED",
+    "message": "Kredensial tidak valid",
+    "retryable": false,
+    "requestId": "00000000-0000-4000-8000-000000000099"
+  }
+}

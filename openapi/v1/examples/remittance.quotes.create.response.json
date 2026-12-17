@@ -1,0 +1,42 @@
+{
+  "summary": "Quote locked",
+  "value": {
+    "quoteId": "00000000-0000-4000-8000-000000000003",
+    "originCountry": "ID",
+    "destinationCountry": "MY",
+    "destinationCurrency": "MYR",
+    "service": "BankAccount",
+    "routingChannel": "INSTANT",
+    "fxRate": "3500.00",
+    "arrivalEstimate": "Sampai 15 menit",
+    "source": {
+      "currency": "IDR",
+      "amount": "2450000.00"
+    },
+    "destination": {
+      "currency": "MYR",
+      "amount": "700.00"
+    },
+    "fee": {
+      "transferFee": {
+        "currency": "IDR",
+        "amount": "40000.00"
+      },
+      "adminFee": {
+        "currency": "IDR",
+        "amount": "10000.00"
+      },
+      "total": {
+        "currency": "IDR",
+        "amount": "50000.00"
+      }
+    },
+    "total": {
+      "currency": "IDR",
+      "amount": "2500000.00"
+    },
+    "approveBy": "2026-12-17T12:00:00+07:00",
+    "sendBy": "2026-12-17T23:00:00+07:00",
+    "createdAt": "2026-12-17T10:00:00+07:00"
+  }
+}

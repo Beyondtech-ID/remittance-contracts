@@ -1,0 +1,25 @@
+{
+  "summary": "Branch summary (float, owed refunds, customer limits)",
+  "value": {
+    "channel": "BRANCH",
+    "asOf": "2026-12-17T10:00:00+07:00",
+    "floatBalance": {
+      "currency": "IDR",
+      "amount": "10000000.00"
+    },
+    "owedRefundsTotal": {
+      "currency": "IDR",
+      "amount": "500000.00"
+    },
+    "customerPartyId": "00000000-0000-4000-8000-000000000008",
+    "limits": {
+      "currency": "IDR",
+      "perTransaction": "25000000",
+      "perDay": "50000000",
+      "perMonth": "100000000",
+      "remainingDay": "47500000",
+      "remainingMonth": "97500000",
+      "firstRecipientCap": "10000000"
+    }
+  }
+}

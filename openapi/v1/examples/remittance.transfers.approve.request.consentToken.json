@@ -1,0 +1,6 @@
+{
+  "summary": "Approve a transfer with a consent token (app backend)",
+  "value": {
+    "consentToken": "ct_9f2f6b3a7b814c3d9b2a1e8b2f0c7d41"
+  }
+}

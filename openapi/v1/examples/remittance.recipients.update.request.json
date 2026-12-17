@@ -1,0 +1,11 @@
+{
+  "summary": "Update a recipient account",
+  "value": {
+    "creditParty": {
+      "accountNumber": "0987654321",
+      "bankCode": "CIMBMYKL",
+      "bankName": "CIMB Bank",
+      "accountHolderName": "Tan Mei Ling"
+    }
+  }
+}

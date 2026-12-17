@@ -1,0 +1,39 @@
+{
+  "summary": "KYC submission accepted",
+  "value": {
+    "partyId": "00000000-0000-4000-8000-000000000001",
+    "version": 2,
+    "level": "PENUH",
+    "status": "ACCEPTED",
+    "checks": [
+      {
+        "type": "IDENTITY",
+        "reference": "VH-ID-0001",
+        "unit": "PERCENT",
+        "threshold": 100,
+        "passed": true,
+        "checkedAt": "2026-12-17T10:00:00+07:00"
+      },
+      {
+        "type": "LIVENESS",
+        "reference": "VH-LV-0001",
+        "score": 98,
+        "unit": "PERCENT",
+        "threshold": 95,
+        "passed": true,
+        "checkedAt": "2026-12-17T10:00:00+07:00"
+      },
+      {
+        "type": "FACE_MATCH",
+        "reference": "VH-FM-0001",
+        "score": 86,
+        "unit": "PERCENT",
+        "threshold": 70,
+        "passed": true,
+        "checkedAt": "2026-12-17T10:00:00+07:00"
+      }
+    ],
+    "expiresAt": "2028-12-17T10:00:00+07:00",
+    "createdAt": "2026-12-17T10:00:00+07:00"
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "summary": "Active corridors",
+  "value": {
+    "items": [
+      {
+        "originCountry": "ID",
+        "destinationCountry": "MY",
+        "destinationCurrency": "MYR",
+        "active": true,
+        "minAmount": {
+          "currency": "IDR",
+          "amount": "500000.00"
+        },
+        "maxAmount": {
+          "currency": "IDR",
+          "amount": "25000000.00"
+        },
+        "arrivalEstimate": "Sampai 15 menit (INSTANT) / 1-2 hari kerja (REGULAR)",
+        "accountVerificationSupported": true,
+        "services": [
+          "BankAccount",
+          "eWallet"
+        ],
+        "routingChannels": [
+          "INSTANT",
+          "REGULAR"
+        ]
+      },
+      {
+        "originCountry": "ID",
+        "destinationCountry": "CN",
+        "destinationCurrency": "CNY",
+        "active": true,
+        "arrivalEstimate": "Sampai 15 menit",
+        "accountVerificationSupported": false,
+        "services": [
+          "Alipay",
+          "WeChatPay"
+        ],
+        "routingChannels": [
+          "INSTANT"
+        ]
+      }
+    ]
+  }
+}

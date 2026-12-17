@@ -1,0 +1,13 @@
+{
+  "summary": "Settle a refund with proof",
+  "value": {
+    "proof": {
+      "type": "BANK_TRANSFER",
+      "reference": "TRX-20261217-0009",
+      "bankCode": "CIMBMYKL",
+      "bankName": "CIMB Bank",
+      "accountNumberMasked": "0987****4321",
+      "capturedAt": "2026-12-17T12:30:00+07:00"
+    }
+  }
+}

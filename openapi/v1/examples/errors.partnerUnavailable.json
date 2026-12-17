@@ -1,0 +1,9 @@
+{
+  "summary": "PARTNER_UNAVAILABLE error",
+  "value": {
+    "code": "PARTNER_UNAVAILABLE",
+    "message": "Penyedia layanan sedang tidak tersedia",
+    "retryable": true,
+    "requestId": "00000000-0000-4000-8000-000000000098"
+  }
+}

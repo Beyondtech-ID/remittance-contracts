@@ -1,0 +1,50 @@
+{
+  "summary": "Branch customer detail (B1 read model)",
+  "value": {
+    "id": "00000000-0000-4000-8000-000000000008",
+    "branchId": "00000000-0000-4000-8000-000000000006",
+    "name": "Siti Aminah",
+    "maskedIdentity": "3201********0023",
+    "maskedPhone": "0812***5432",
+    "kycLevel": "PENUH",
+    "kycExpiresAt": "2028-12-17T10:00:00+07:00",
+    "status": "ACTIVE",
+    "kycDecision": {
+      "state": "APPROVED",
+      "decidedBy": {
+        "actorId": "00000000-0000-4000-8000-000000000021",
+        "displayName": "Dewi Lestari"
+      },
+      "decidedAt": "2026-12-17T10:30:00+07:00"
+    },
+    "checks": [
+      {
+        "type": "IDENTITY",
+        "reference": "VH-ID-0002",
+        "unit": "PERCENT",
+        "threshold": 100,
+        "passed": true,
+        "checkedAt": "2026-12-17T10:00:00+07:00"
+      },
+      {
+        "type": "LIVENESS",
+        "reference": "VH-LV-0002",
+        "score": 98,
+        "unit": "PERCENT",
+        "threshold": 95,
+        "passed": true,
+        "checkedAt": "2026-12-17T10:00:00+07:00"
+      },
+      {
+        "type": "FACE_MATCH",
+        "reference": "VH-FM-0002",
+        "score": 86,
+        "unit": "PERCENT",
+        "threshold": 70,
+        "passed": true,
+        "checkedAt": "2026-12-17T10:00:00+07:00"
+      }
+    ],
+    "createdAt": "2026-12-17T10:00:00+07:00"
+  }
+}
