@@ -702,6 +702,8 @@ paths:
               examples:
                 getTransfer:
                   $ref: 'examples/remittance.transfers.get.response.json'
+                consentVector:
+                  $ref: 'examples/remittance.transfers.consent.response.json'
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -2332,6 +2334,8 @@ components:
         versions of one recipient. A transfer freezes the version id it
         was created with.
       properties:
+        verification:
+          $ref: '#/components/schemas/RecipientVerification'
         id:
           $ref: '#/components/schemas/Uuid'
         lineageId:
@@ -2590,6 +2594,8 @@ components:
       type: object
       required: [id, clientReference, status, channel, amounts, createdAt, updatedAt]
       properties:
+        consent:
+          $ref: '#/components/schemas/TransferConsent'
         id:
           $ref: '#/components/schemas/Uuid'
         clientReference:
@@ -3294,3 +3300,79 @@ components:
               $ref: '#/components/schemas/MoneyAmount'
         closedAt:
           $ref: '#/components/schemas/DateTime'
+    RecipientVerification:
+      type: object
+      required: [supported, result]
+      description: |
+        Account-name verification for this recipient version. Corridor capability
+        alone, ACTIVE status, and partner registration are not verification.
+        Without a stored check result, use PENDING when supported and
+        NOT_SUPPORTED otherwise. Never infer VERIFIED. checkedAt is absent
+        unless a check timestamp was stored. Capability is true only when all
+        active corridors matching destination country, currency and service
+        support verification; no matching corridor means false.
+      properties:
+        supported:
+          type: boolean
+        result:
+          type: string
+          enum: [VERIFIED, NAME_MISMATCH, NOT_FOUND, NOT_SUPPORTED, PENDING]
+        checkedAt:
+          $ref: '#/components/schemas/DateTime'
+    TransferConsent:
+      type: object
+      required: [contentHash, hashAlgorithm, fields]
+      description: |
+        SHA-256 commitment to the immutable transfer consent snapshot, used as
+        the app token contentHash. The token also binds the transfer id as its
+        subjectRef. State, timeline, verification results and masking are not
+        part of this snapshot. Hash the unmasked frozen data, never a live
+        recipient or account record.
+
+        sha256-canonical-v1 serializes ONE JSON object, with every key present
+        in exactly the order listed in fields below. Every value is a string.
+        accountId is the funding account UUID; partyId is the sender party UUID;
+        senderId is the frozen sender profile UUID; recipientId is the immutable
+        recipient VERSION UUID; quoteId is the locked quote UUID. UUIDs are
+        lowercase hyphenated strings. destinationCountry, destinationCurrency,
+        service and routingChannel are frozen corridor values (routingChannel
+        is the empty string for legacy snapshots without a routing snapshot).
+        purposeCode, fundSource and payer are the frozen transfer purpose,
+        source of funds and provider payer code. senderName, recipientName,
+        bankCode and accountNumber are the frozen, unmasked identity values.
+        Optional unavailable string values are empty strings, never null or
+        omitted. principal, transferFee, adminFee and total are IDR amounts;
+        destinationAmount is in destinationCurrency. These are the decimal
+        strings displayed in Transfer.amounts: serialize them AS-IS, without
+        parsing, rounding, stripping zeros or changing their scale.
+        approveBy and sendBy are the quote deadlines converted to UTC RFC3339
+        with Z and fractional seconds only when nonzero (trailing zeros removed).
+
+        Encode UTF-8 without BOM, spaces outside strings, indentation or a
+        trailing newline. Preserve Unicode without normalization. JSON string
+        escaping uses backslash-quote and double-backslash; backspace, tab,
+        newline, form-feed and carriage-return use \b, \t, \n, \f, \r;
+        other U+0000..U+001F use lowercase \u00xx. Also escape <, >, &, U+2028
+        and U+2029 as \u003c, \u003e, \u0026, \u2028, \u2029. Other Unicode
+        is emitted as UTF-8, and / is not escaped. Hash those exact bytes with
+        SHA-256 and return lowercase hexadecimal (64 characters).
+
+        The getTransfer consentVector example includes x-consent-snapshot and
+        x-canonical-serialization as a reproducible test vector. The snapshot
+        extension is test data, not an additional runtime response property.
+      properties:
+        contentHash:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        hashAlgorithm:
+          type: string
+          enum: [sha256-canonical-v1]
+        fields:
+          type: array
+          description: Ordered snapshot keys; this exact list defines version 1.
+          minItems: 23
+          maxItems: 23
+          items:
+            type: string
+          examples:
+            - [accountId, partyId, senderId, recipientId, quoteId, destinationCountry, destinationCurrency, service, routingChannel, purposeCode, fundSource, payer, senderName, recipientName, bankCode, accountNumber, principal, transferFee, adminFee, total, destinationAmount, approveBy, sendBy]

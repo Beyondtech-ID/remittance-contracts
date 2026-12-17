@@ -8,6 +8,16 @@ values), while new required inputs, tighter constraints, input enum
 additions, and auth tightening are breaking and move to a new major version.
 See `../README.md`.
 
+## Unreleased — 2026-12-17
+
+- Add optional `Transfer.consent` with `contentHash`, `hashAlgorithm` and
+  ordered `fields`; specify `sha256-canonical-v1` serialization and provide
+  a reproducible transfer example and Go SHA-256 test vector.
+- Add optional `Recipient.verification` with capability, stored result and
+  optional check timestamp. Registration does not imply verification.
+- Response-only additions: existing v1 requests and required fields remain
+  unchanged.
+
 ## 1.1.0 — 2026-12-17
 
 Round-2 revision aligned with the implemented product behaviour. Breaking
